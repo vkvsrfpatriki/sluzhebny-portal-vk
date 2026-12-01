@@ -472,6 +472,11 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .weeklyTopCategories{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .weeklyTopCategories [aria-pressed=true]{background:#233c34;color:var(--accent,#a5e2c7);border-color:#659884}
 @media(max-width:600px){.weeklyTopCategories{gap:6px}.weeklyTopCategories button{font-size:13px}}
+.portalPendingActions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.portalPendingActions .action,.nav .portalGuideLink{text-decoration:none}
+.nav .portalGuideLink{display:flex;gap:10px;align-items:center;color:var(--muted);padding:8px 10px;min-height:46px;border:1px solid transparent;border-radius:10px;font-weight:620;line-height:1.2}
+.nav .portalGuideLink:hover{background:#1d302d;color:var(--text);border-color:#3c6154}
+@media(max-width:1050px){.nav .portalGuideLink{font-size:13px;min-height:41px;padding:5px 8px;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -485,7 +490,10 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  <section id="portalPending" hidden>
   <h2>Ожидает назначения роли</h2>
   <p>Руководство назначит тебе роль. После этого служебные разделы станут доступны.</p>
-  <button class="action secondary" type="button" onclick="location.reload()">Проверить статус</button>
+  <div class="portalPendingActions">
+   <a class="action" href="./help/">Как пользоваться порталом</a>
+   <button class="action secondary" type="button" onclick="location.reload()">Проверить статус</button>
+  </div>
  </section>
  <div id="portalAccountControls" hidden><button class="action secondary" type="button" data-portal-signout>Выйти</button></div>
  </div>
@@ -509,6 +517,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <aside><div class="navtitle">Навигация</div><nav class="nav" id="nav">
 <button type="button" class="active" data-page="reports" aria-current="page"><span class="ico">▤</span>Отчёты за неделю</button>
 <button type="button" data-page="rating"><span class="ico">★</span>Топ сотрудников</button>
+<a class="portalGuideLink" href="./help/"><span class="ico" aria-hidden="true">?</span>Как пользоваться порталом</a>
 <div id="weeklyAdministration" class="navLeadership" hidden>
  <div class="navtitle">Для руководства</div>
  <button id="portalOpenLeadership" type="button" data-page="portalLeadership"><span class="ico">♟</span>Роли</button>

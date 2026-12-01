@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Как пользоваться порталом ВК</title>
+<style>
+@page{size:A4;margin:13mm}
+*{box-sizing:border-box}
+body{margin:0;color:#14251f;background:#fff;font:14px/1.46 "Segoe UI",Arial,sans-serif}
+.page{break-after:page;padding:0 0 5mm}
+.page:last-child{break-after:auto}
+header{display:flex;justify-content:space-between;align-items:center;color:#3b5f51;font-size:12px;border-bottom:1px solid #d5e4dd;padding-bottom:8px;margin-bottom:19px}
+header strong{font-weight:750;color:#254839}
+h1,h2,h3,p{margin:0}
+h1{font-size:35px;line-height:1.04;letter-spacing:-.7px;margin-bottom:9px}
+h2{font-size:29px;line-height:1.1;letter-spacing:-.45px;margin-bottom:9px}
+h3{font-size:16px;margin-bottom:5px}
+.lead{font-size:16px;color:#425950;margin-bottom:16px}
+a{color:#154e3c;text-underline-offset:2px}
+.link{display:inline-block;background:#e7f5ed;border:1px solid #9cc9b2;border-radius:8px;padding:8px 12px;font-weight:650;margin-bottom:12px}
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+figure{margin:0;break-inside:avoid}
+img{display:block;width:100%;height:auto;border-radius:9px;border:1px solid #213431}
+figcaption{color:#465f53;font-size:12px;padding:6px 1px 0}
+.steps{padding:0;margin:13px 0 0;list-style:none;display:grid;gap:9px}
+.steps li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#c9f5d9;color:#18442b;font-size:12px;font-weight:800}
+.callout{background:#edf6f1;border-left:3px solid #65a584;border-radius:6px;padding:9px 12px;margin-top:12px}
+.caption{margin-top:12px;color:#53685e;font-size:12px}
+.example{background:#f1f5fb;border:1px solid #c8d6e5;border-radius:9px;padding:10px 12px;margin-top:12px;break-inside:avoid}
+.example p{margin:4px 0}
+.composer{border:1px solid #afc0d3;background:#fff;border-radius:7px;padding:8px 10px;margin-top:8px}
+.composer-label{color:#405b72;font-size:12px;font-weight:650}
+.example pre{font:12px/1.35 "Segoe UI",Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 5px}
+.layout-export{display:grid;grid-template-columns:.92fr 1.08fr;gap:14px;align-items:start}
+.layout-export .steps{margin-top:0}
+@media screen{body{max-width:184mm;margin:18px auto;padding:10px}.page{margin-bottom:26px}}
+ .guideToolbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+ .stepNav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+ .stepNav a{border:1px solid #435851;border-radius:8px;padding:7px 10px;text-decoration:none}
+ a:focus-visible{outline:2px solid #9edfc3;outline-offset:3px}
+ @media screen{
+  :root{color-scheme:dark}
+  body{max-width:980px;margin:0 auto;padding:20px clamp(12px,4vw,36px);background:#0b1114;color:#edf5f2}
+  .page{background:#131c20;border:1px solid #34434a;padding:clamp(14px,3vw,26px);border-radius:16px;scroll-margin-top:12px;margin:0 0 16px}
+  .page header{display:none}
+  .lead,.caption,figcaption,.composer-label{color:#b4c5c2}
+  h1{font-size:clamp(27px,5.5vw,39px)}
+  h2{font-size:clamp(22px,4.2vw,30px)}
+  .link{background:#1b292e;color:#edf5f2;border-color:#435851;text-decoration:none;margin-bottom:0}
+  .guideToolbar{margin:0 0 12px}
+  .link.download{background:#a5e2c7;color:#11281f;border-color:#a5e2c7}
+  a{color:#a5e2c7}
+  .callout,.example,.composer{background:#10171b;border-color:#435851;color:#edf5f2}
+  .callout{border-left-color:#79bfa7}
+  .example .link{margin:0 0 8px}
+ }
+ @media screen and (max-width:580px){.figs,.layout-export{grid-template-columns:1fr}}
+ @media print{.guideToolbar,.stepNav{display:none}}
+</style></head>
+<body>
+<div class="guideToolbar">
+ <a class="link back" href="../">На портал</a>
+ <a class="link download" href="./instruktsiya-portal-vk.pdf" download="instruktsiya-portal-vk.pdf">Скачать PDF</a>
+</div>
+<main>
+<section class="page" id="vhod">
+ <header><strong>Военный комиссариат · Портал</strong><span>1 из 4</span></header>
+ <h1>Как пользоваться порталом ВК</h1>
+ <p class="lead">Первый вход и получение доступа</p>
+ <nav class="stepNav" aria-label="Разделы инструкции">
+  <a href="#vhod">Вход</a>
+  <a href="#profil">Профиль</a>
+  <a href="#otchet">Заполнение отчёта</a>
+  <a href="#discord">Сдача и Discord</a>
+ </nav>
+ <div class="figs">
+  <figure><img src="login.png" alt="Кнопка «Войти через Discord» отмечена цифрой 1"><figcaption>Первый вход на портал</figcaption></figure>
+  <figure><img src="pending.png" alt="Экран ожидания роли и кнопка «Проверить статус»"><figcaption>Экран нового сотрудника</figcaption></figure>
+ </div>
+ <ol class="steps">
+  <li><span class="num">1</span><span>Нажми <b>«Войти через Discord»</b>. Войди в нужный аккаунт Discord и нажми <b>«Авторизовать»</b>. После этого откроется портал.</span></li>
+  <li><span class="num">2</span><span>Если появилось <b>«Ожидает назначения роли»</b>, дождись, пока руководство выдаст роль. Профиль и отчёты станут доступны после назначения.</span></li>
+  <li><span class="num">3</span><span>Когда роль выдадут, нажми <b>«Проверить статус»</b>.</span></li>
+ </ol>
+ <p class="caption">На скриншотах показан учебный пример с вымышленными данными.</p>
+</section>
+<section class="page" id="profil">
+ <header><strong>Военный комиссариат · Портал</strong><span>2 из 4</span></header>
+ <h2>Заполни личный профиль</h2>
+ <p class="lead">Нажми на свой аватар или кнопку <b>«Профиль»</b> в правом верхнем углу портала.</p>
+ <figure><img src="profile.png" alt="Поля игрового имени, статика, звания и кнопка сохранения отмечены цифрами"><figcaption>Профиль сотрудника</figcaption></figure>
+ <ol class="steps">
+  <li><span class="num">1</span><span>Впиши <b>игровые имя и фамилию</b> и <b>статик</b> (номер игрового удостоверения).</span></li>
+  <li><span class="num">2</span><span>Проверь <b>звание</b>. Его назначает руководство. Если звание пустое или указано с ошибкой, обратись в штаб.</span></li>
+  <li><span class="num">3</span><span>Нажми <b>«Сохранить»</b>. Данные из профиля подставятся в отчёт и в текст для Discord.</span></li>
+ </ol>
+</section>
+<section class="page" id="otchet">
+ <header><strong>Военный комиссариат · Портал</strong><span>3 из 4</span></header>
+ <h2>Заполни еженедельный отчёт</h2>
+ <p class="lead">Открой <b>«Отчёты за неделю»</b> в меню портала.</p>
+ <div class="figs">
+  <figure><img src="period.png" alt="Блок выбора текущей или прошлой недели и даты периода"><figcaption>Выбор недели</figcaption></figure>
+  <figure><img src="actions.png" alt="Счётчик действия и поле со ссылками на доказательства"><figcaption>Количество и доказательства</figcaption></figure>
+ </div>
+ <ol class="steps">
+  <li><span class="num">1</span><span>Нажми <b>«Текущая неделя»</b> или <b>«Прошлая неделя»</b>.</span></li>
+  <li><span class="num">2</span><span>Проверь начало и конец периода. Если нужна другая неделя, выбери её через <b>«Начало недели»</b>.</span></li>
+  <li><span class="num">3</span><span>В результатах найди выполненное действие. Нажми <b>+</b> нужное число раз. Если ошибся, поправь через <b>−</b>.</span></li>
+  <li><span class="num">4</span><span>Раскрой <b>«Доказательства»</b> и вставь ссылки на сообщения или материалы, по одной на строку. Повтори для остальных действий и проверь подсказки о пропущенных или повторяющихся ссылках.</span></li>
+ </ol>
+ <p class="callout">Перед сдачей проверь документ в <b>«Предпросмотре»</b>. Если продолжишь с другого устройства, дождись надписи <b>«Черновик сохранён на портале»</b>.</p>
+</section>
+<section class="page" id="discord">
+ <header><strong>Военный комиссариат · Портал</strong><span>4 из 4</span></header>
+ <h2>Сдай отчёт и опубликуй его в Discord</h2>
+ <p class="lead">В разделе отчёта нажми <b>«Выгрузка»</b> вверху или прокрути форму до этого блока.</p>
+ <div class="layout-export">
+  <figure><img src="export.png" alt="Кнопки отправки руководству, копирования текста и просмотра отправок"><figcaption>Блок «Выгрузка» на портале</figcaption></figure>
+  <div>
+   <ol class="steps">
+    <li><span class="num">1</span><span>Нажми <b>«Отправить руководству»</b> и дождись сообщения <b>«Отчёт отправлен руководству»</b>.</span></li>
+    <li><span class="num">2</span><span>Нажми <b>«Скопировать текст отчёта»</b>. Затем открой канал ниже, вставь текст в сообщение и отправь. На компьютере используй <b>Ctrl+V</b> или <b>⌘+V</b>, на телефоне — <b>«Вставить»</b>.</span></li>
+    <li><span class="num">3</span><span>Статус проверки на портале смотри в <b>«Моих отправках»</b>. Если штаб попросит правки, открой отчёт и нажми <b>«Исправить»</b>.</span></li>
+   </ol>
+   <p class="caption">Если копирование заблокировано, портал покажет выделенный текст для ручного копирования.</p>
+  </div>
+ </div>
+ <div class="example">
+  <a class="link" href="https://discord.com/channels/1321249125316038749/1346708311181103245">Открыть канал для подачи отчётов в Discord</a>
+  <p><span class="num">4</span> <b>Вставь готовый текст в поле сообщения и отправь.</b></p>
+  <div class="composer"><div class="composer-label">Поле сообщения · учебный пример</div>
+  <pre>Я, Алексей Воронов, Военнослужащий военного комиссариата, Капитан, 000-417, предоставляю отчёт о проделанной работе за неделю, в период с 30.11.2026 по 06.12.2026
+На имя &lt;@&amp;1321249390026817639&gt;
+
+Участие в призыве (2):
+https://example.org/proof-1
+https://example.org/proof-2</pre></div>
+  <p class="caption">Перед публикацией проверь период и ссылки.</p>
+ </div>
+</section>
+</main>
+</body></html>
