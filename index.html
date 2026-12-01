@@ -463,6 +463,12 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
  }
 }
+.weeklyEvidenceHint,.weeklyReviewHint{margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
+.weeklyEvidenceHint{color:#f3cc89}
+.weeklyReviewHint{color:#f7b7a3}
+.weeklyEvidenceHint[hidden],.weeklyReviewHint[hidden],#weeklyDraftConflict[hidden]{display:none}
+#weeklyCloudDraftStatus:empty{display:none}
+#weeklyDraftConflict{margin:0 0 12px}
 </style>
 </head>
 <body>
@@ -812,6 +818,11 @@ Object.entries(pages).forEach(([id,p]) => {
    <div class="reportWorkspace weeklyWorkspace">
     <div class="reportEditor">
      <p class="reportDraftState" id="weeklyDraftState" aria-live="polite"></p>
+     <p class="reportDraftState" id="weeklyCloudDraftStatus" role="status"></p>
+     <div class="row" id="weeklyDraftConflict" hidden>
+      <button type="button" class="action secondary" data-use-cloud-draft>Открыть облачную версию</button>
+      <button type="button" class="action secondary" data-keep-local-draft>Оставить этот черновик</button>
+     </div>
      <div class="reportCorrection" data-report-correction="weekly" hidden><p></p><button type="button" class="action secondary">Вернуться к обычному черновику</button></div>
      <div class="panel formGrid">
       <label>Номер рапорта<input data-week-field="number" inputmode="numeric" value="1"></label>
@@ -1273,6 +1284,7 @@ const weeklyList = document.getElementById("weeklyActions");
 const weeklyUnit = new Map(fallbackWeeklyActions.map(action => [action.id,action.unit]));
 let weeklyActions = fallbackWeeklyActions;
 let weeklyRows = [];
+let weeklyItemFeedback = new Map();
 let weeklyRules = [];
 let displayedRulesRevision = null;
 const defaultWeeklyRules = {revision:null,minimum:200,target:400,actions:fallbackWeeklyActions};
@@ -1288,7 +1300,8 @@ function renderWeeklyFields(){
   return '<div class="catalogItem" data-week-action="'+index+'"><div class="catalogRow"><strong>'+name+'</strong>'+
    '<span class="catalogCount"><button type="button" class="action secondary" data-week-step="-1" aria-label="Уменьшить: '+name+'" disabled>−</button>'+
    '<output aria-label="Количество: '+name+'">0</output><button type="button" class="action secondary" data-week-step="1" aria-label="Увеличить: '+name+'">+</button></span></div>'+
-   '<details class="catalogEvidence"><summary>Доказательства</summary><textarea rows="2" aria-label="Доказательства: '+name+'" placeholder="По одной ссылке на строку"></textarea></details></div>';
+   '<details class="catalogEvidence"><summary>Доказательства</summary><textarea rows="2" aria-label="Доказательства: '+name+'" placeholder="По одной ссылке на строку"></textarea></details>'+
+   '<p class="weeklyEvidenceHint" hidden></p><p class="weeklyReviewHint" hidden></p></div>';
  }).join("")+'</details>'
 ).join("");
  weeklyRows = weeklyActions.map((_, index) => weeklyList.querySelector('[data-week-action="'+index+'"]'));
@@ -1368,7 +1381,38 @@ function countWeeklyPoints(entries, actions = weeklyActions){
   return sum+(Number.isSafeInteger(count) ? Math.min(999999,Math.max(0,count))*action.rate : 0);
  },0);
 }
+function weeklyEvidenceWarnings(){
+ const checked = weeklyActions.map((action,index) => action.count && weeklyActionAllowed(action)
+  ? reportEvidenceLinks(weeklyRows[index].querySelector("textarea").value) : []);
+ const uses = new Map();
+ for (const links of checked) for (const {href} of links) uses.set(href,(uses.get(href) || 0)+1);
+ return weeklyActions.map((action,index) => {
+  const links = checked[index];
+  if (!action.count || !weeklyActionAllowed(action)) return "";
+  const distinct = new Set(links.map(link => link.href)).size;
+  const messages = [];
+  if (!distinct) messages.push("Нет ссылок на доказательства.");
+  else if (distinct < action.count) messages.push("Заявлено: "+action.count+" · уникальных ссылок: "+distinct+".");
+  if (links.some(link => uses.get(link.href)>1)) messages.push("Одна из ссылок повторяется в отчёте.");
+  return messages.join(" ");
+ });
+}
+function updateWeeklyEvidenceHints(){
+ const warnings = weeklyEvidenceWarnings();
+ weeklyActions.forEach((action,index) => {
+  const row = weeklyRows[index];
+  const warning = row.querySelector(".weeklyEvidenceHint");
+  warning.textContent = warnings[index];
+  warning.hidden = !warnings[index];
+  const review = row.querySelector(".weeklyReviewHint");
+  const feedback = weeklyItemFeedback.get(String(action.id));
+  review.textContent = feedback ? "Зачтено "+feedback.accepted+" из "+feedback.submitted+
+   (feedback.note ? " · "+feedback.note : "") : "";
+  review.hidden = !feedback;
+ });
+}
 function refreshWeeklyReport(){
+ updateWeeklyEvidenceHints();
  const field = (name, fallback = "—") => reportEscape(weeklyField(name).value.trim() || fallback);
  const date = (name) => field(name).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3.$2.$1");
  const showPoints = document.getElementById("weeklyShowPoints").checked;
@@ -1860,6 +1904,7 @@ async function showAccount(session){
  const nextId = session?.user?.id ?? null;
  if (accountId !== nextId) {
   clearWeeklyTextCopy();
+  resetWeeklyDraftSync();
   staffView = "leadership";
   weeklyRules = [];
   draftOwner = nextId;
@@ -1927,6 +1972,7 @@ async function showAccount(session){
  firstChiefSetup = setup.data === true && !setup.error;
  syncAccountProfile(data);
  refreshWeeklyRules();
+ openWeeklyDraftCloud();
  loadHomeWeeklySummary();
  if (document.getElementById("rating").classList.contains("active")) loadWeeklyTop();
  if (document.getElementById("staff").classList.contains("active")) loadStaffLeadership();
@@ -2948,6 +2994,11 @@ async function submitReport(button){
  const kind = button.dataset.submitReport;
  const status = document.querySelector('[data-report-submit-status="'+kind+'"]');
  if (!accountRole || !accountId || button.disabled || !validateReport(kind)) return;
+ if (kind === "weekly") {
+  const warnings = weeklyEvidenceWarnings().flatMap((warning,index) => warning ? [weeklyActions[index].title+": "+warning] : []);
+  if (warnings.length && !window.confirm("Проверь доказательства перед отправкой.\n\n"+warnings.slice(0,8).join("\n")+
+   (warnings.length>8 ? "\nЕщё пунктов: "+(warnings.length-8) : "")+"\n\nВсё равно отправить?")) return;
+ }
  const documentNode = document.getElementById(reportTypes[kind].documentId);
  const body = documentNode.innerText.trim();
  if (!body) return;
@@ -2980,7 +3031,10 @@ async function submitReport(button){
   if (accountId !== author || !accountRole) return;
   status.textContent = "Отправка…";
   const {error} = kind === "weekly"
-   ? await client.rpc("portal_submit_weekly_configured",{report_id:pending.id,report_body:body,report_pdf:pending.pdf,start_date:weekly.week_start,end_date:weekly.week_end,actions:weekly.actions,form_data:formData,rules_revision:weekly.revision})
+   ? await client.rpc(correction ? "portal_submit_weekly_correction" : "portal_submit_weekly_configured",{
+    report_id:pending.id,report_body:body,report_pdf:pending.pdf,start_date:weekly.week_start,end_date:weekly.week_end,
+    actions:weekly.actions,form_data:formData,rules_revision:weekly.revision,...(correction ? {source_id:correction.id} : {})
+   })
    : await client.from("portal_reports").insert({id:pending.id,kind,body,pdf_base64:pending.pdf,form_data:formData});
   if (accountId !== author || reportCorrections[kind] !== correction) return;
   if (kind === "weekly" && error?.code === "40001") {
@@ -2988,7 +3042,11 @@ async function submitReport(button){
    if (accountId === author) status.textContent = "Правила начисления обновились. Проверь баллы и отправь отчёт снова.";
    return;
   }
-  const sent = !error || error.code === "23505";
+  if (kind === "weekly" && error?.code === "55000") {
+   status.textContent = "Исправленный отчёт уже отправлен. Открой «Мои отправки».";
+   return;
+  }
+  const sent = !error || (!(kind === "weekly" && correction) && error.code === "23505");
   status.textContent = sent ? (correction ? "Исправленный документ отправлен руководству." : "Отчёт отправлен руководству.") : "Не удалось отправить отчёт. Попробуй ещё раз.";
   if (sent) {
    if (kind === "weekly") {
@@ -2997,7 +3055,14 @@ async function submitReport(button){
         JSON.stringify(captureReportDraft(kind,true)) === JSON.stringify(formData)) saveReportDraft(kind,true);
     loadHomeWeeklySummary();
    } else saveReportDraft(kind);
-   if (correction) loadMyReports(kind);
+   if (correction) {
+    if (kind === "weekly" && JSON.stringify(captureReportDraft(kind,true)) === JSON.stringify(formData)) {
+     setReportCorrection(kind,null);
+     restoreReportDraft(kind);
+     status.textContent = "Исправленный документ отправлен руководству.";
+    }
+    loadMyReports(kind);
+   }
   }
  } catch {
   if (accountId === author && reportCorrections[kind] === correction) status.textContent = "Не удалось подготовить PDF или отправить документ. Попробуй снова.";
@@ -3555,9 +3620,148 @@ function draftKey(kind){
  const correction = reportCorrections[kind];
  return correction ? key+".correction."+correction.id : key+(kind === "weekly" ? "."+weeklyField("start").value : "");
 }
+const weeklyDraftCache = new Map();
 function readReportDraft(key){
+ if (weeklyDraftCache.has(key)) return weeklyDraftCache.get(key);
  try {return JSON.parse(localStorage.getItem(key));} catch {return null;}
 }
+const draftTimers = new Map();
+const draftRequests = new Map();
+const dirtyWeeklyScopes = new Map();
+const weeklyCloudDraftStatus = document.getElementById("weeklyCloudDraftStatus");
+const weeklyDraftConflict = document.getElementById("weeklyDraftConflict");
+let activeWeeklyDraftKey = null;
+
+function weeklyDraftScope(){
+ const token = reportCorrections.weekly ? "correction."+reportCorrections.weekly.id : weeklyField("start").value;
+ return accountId && draftOwner === accountId && accountRole && token ? {owner:accountId,token,key:draftKey("weekly")} : null;
+}
+function resetWeeklyDraftSync(){
+ for (const timer of draftTimers.values()) clearTimeout(timer);
+ draftTimers.clear();
+ draftRequests.clear();
+ dirtyWeeklyScopes.clear();
+ weeklyDraftCache.clear();
+ activeWeeklyDraftKey = null;
+ weeklyCloudDraftStatus.textContent = "";
+ weeklyDraftConflict.hidden = true;
+}
+function storeWeeklyDraft(key,draft){
+ weeklyDraftCache.set(key,draft);
+ try {localStorage.setItem(key,JSON.stringify(draft));} catch {}
+}
+function markWeeklyCloud(scope,message){
+ if (scope.key !== activeWeeklyDraftKey || scope.owner !== accountId) return;
+ weeklyCloudDraftStatus.textContent = message;
+ weeklyDraftConflict.hidden = true;
+}
+function deferWeeklyDraft(scope){
+ clearTimeout(draftTimers.get(scope.key));
+ draftTimers.set(scope.key,setTimeout(() => {
+  draftTimers.delete(scope.key);
+  syncWeeklyDraftCloud(scope);
+ },550));
+}
+function stageWeeklyDraft(scope,draft){
+ const previous = readReportDraft(scope.key);
+ storeWeeklyDraft(scope.key,{...draft,cloudRevision:previous?.cloudRevision ?? null,editId:crypto.randomUUID()});
+ dirtyWeeklyScopes.set(scope.key,scope);
+ markWeeklyCloud(scope,"Сохраняем черновик…");
+ deferWeeklyDraft(scope);
+}
+function draftConflict(scope,remote){
+ if (scope.key !== activeWeeklyDraftKey || scope.owner !== accountId) return;
+ weeklyCloudDraftStatus.textContent = "На другом устройстве есть другая версия черновика.";
+ weeklyDraftConflict.hidden = false;
+ weeklyDraftConflict.querySelector("[data-use-cloud-draft]").onclick = () => {
+  if (scope.key !== activeWeeklyDraftKey || scope.owner !== accountId) return;
+  dirtyWeeklyScopes.delete(scope.key);
+  storeWeeklyDraft(scope.key,{...remote.draft,cloudRevision:remote.revision});
+  restoreReportDraft("weekly",undefined,true);
+  markWeeklyCloud(scope,"Открыта версия с другого устройства.");
+ };
+ weeklyDraftConflict.querySelector("[data-keep-local-draft]").onclick = () => {
+  if (scope.key !== activeWeeklyDraftKey || scope.owner !== accountId) return;
+  const local = readReportDraft(scope.key);
+  if (!local) return;
+  storeWeeklyDraft(scope.key,{...local,cloudRevision:remote.revision,editId:crypto.randomUUID()});
+  dirtyWeeklyScopes.set(scope.key,scope);
+  markWeeklyCloud(scope,"Сохраняем выбранный черновик…");
+  deferWeeklyDraft(scope);
+ };
+}
+async function syncWeeklyDraftCloud(scope){
+ if (scope.owner !== accountId || !accountRole || draftRequests.has(scope.key)) return;
+ const request = {};
+ draftRequests.set(scope.key,request);
+ const isCurrent = () => scope.owner === accountId && draftRequests.get(scope.key) === request;
+ const params = {account_id:scope.owner,draft_id:scope.token};
+ try {
+  const local = readReportDraft(scope.key);
+  if (local && (local.editId || !Object.hasOwn(local,"cloudRevision"))) {
+   const {editId,cloudRevision,...payload} = local;
+   const {data:revision,error} = await client.rpc("portal_save_weekly_draft",{...params,expected_revision:cloudRevision ?? null,payload});
+   if (!isCurrent()) return;
+   if (error) throw error;
+   if (revision) {
+    const latest = readReportDraft(scope.key);
+    if (!latest) return;
+    if (latest.editId === editId) {
+     const {editId:completed,...saved} = latest;
+     storeWeeklyDraft(scope.key,{...saved,cloudRevision:revision});
+     dirtyWeeklyScopes.delete(scope.key);
+     markWeeklyCloud(scope,"Черновик сохранён на портале.");
+    } else {
+     storeWeeklyDraft(scope.key,{...latest,cloudRevision:revision});
+     deferWeeklyDraft(scope);
+    }
+    return;
+   }
+  }
+  const {data:remote,error} = await client.rpc("portal_get_weekly_draft",params);
+  if (!isCurrent()) return;
+  if (error) throw error;
+  const latest = readReportDraft(scope.key);
+  if (latest && (latest.editId || !Object.hasOwn(latest,"cloudRevision"))) {
+   if (remote && latest.cloudRevision !== remote.revision) {
+    draftConflict(scope,remote);
+    dirtyWeeklyScopes.delete(scope.key);
+   } else {
+    if (!remote && latest.cloudRevision) storeWeeklyDraft(scope.key,{...latest,cloudRevision:null});
+    deferWeeklyDraft(scope);
+   }
+   return;
+  }
+  if (remote && latest?.cloudRevision !== remote.revision) {
+   storeWeeklyDraft(scope.key,{...remote.draft,cloudRevision:remote.revision});
+   if (scope.key === activeWeeklyDraftKey) restoreReportDraft("weekly",undefined,true);
+   markWeeklyCloud(scope,"Загружен черновик с портала.");
+  } else markWeeklyCloud(scope,remote ? "Черновик сохранён на портале." : "");
+ } catch {
+  if (isCurrent()) markWeeklyCloud(scope,readReportDraft(scope.key)
+   ? "Черновик доступен на этом устройстве. Синхронизацию повторим автоматически."
+   : "Не удалось загрузить облачный черновик. Попробуем ещё раз.");
+ } finally {
+  if (draftRequests.get(scope.key) === request) draftRequests.delete(scope.key);
+ }
+}
+function openWeeklyDraftCloud(){
+ const scope = weeklyDraftScope();
+ if (!scope) return;
+ if (activeWeeklyDraftKey !== scope.key) {
+  activeWeeklyDraftKey = scope.key;
+  markWeeklyCloud(scope,"Проверяем черновик на портале…");
+ }
+ syncWeeklyDraftCloud(scope);
+}
+function retryWeeklyDrafts(){
+ if (document.hidden) return;
+ for (const scope of dirtyWeeklyScopes.values()) syncWeeklyDraftCloud(scope);
+ openWeeklyDraftCloud();
+}
+window.addEventListener("online",retryWeeklyDrafts);
+window.addEventListener("focus",retryWeeklyDrafts);
+window.setInterval(retryWeeklyDrafts,30000);
 function weeklyDraftPeriodKey(){
  const [currentWeek] = weeklyPeriod(weeklyToday(),0);
  return reportDraftKey("weekly")+".selected."+currentWeek;
@@ -3581,10 +3785,12 @@ function restoreWeeklyDraftPeriod(){
 }
 function setReportCorrection(kind, correction){
  reportCorrections[kind] = correction;
+ if (kind === "weekly") weeklyItemFeedback = correction?.feedback || new Map();
  const banner = document.querySelector('[data-report-correction="'+kind+'"]');
  banner.hidden = !correction;
  banner.querySelector("p").textContent = correction
-  ? "Исправление отклонённого документа. "+(correction.review_reason ? "Причина отказа: "+correction.review_reason : "Проверь данные перед повторной отправкой.")
+  ? (correction.feedback?.size ? "Исправление по итогам проверки. Замечания показаны у соответствующих действий."
+    : "Исправление отклонённого документа. "+(correction.review_reason ? "Причина отказа: "+correction.review_reason : "Проверь данные перед повторной отправкой."))
   : "";
  clearReportValidation(kind);
  document.querySelector('[data-report-submit-status="'+kind+'"]').textContent = "";
@@ -3603,15 +3809,16 @@ function saveReportDraft(kind, submitted = false){
  const draft = captureReportDraft(kind);
  draft.savedAt = new Date().toISOString();
  if (submitted) draft.submitted = true;
- try {
-  localStorage.setItem(draftKey(kind),JSON.stringify(draft));
- } catch {}
  if (kind === "weekly") {
+  const scope = weeklyDraftScope();
+  if (scope) stageWeeklyDraft(scope,draft);
   rememberWeeklyDraftPeriod();
   renderHomeWeeklyPoints();
+ } else {
+  try {localStorage.setItem(draftKey(kind),JSON.stringify(draft));} catch {}
  }
 }
-function restoreReportDraft(kind, fallback){
+function restoreReportDraft(kind, fallback, skipCloud = false){
  clearReportValidation(kind);
  if (kind === "weekly") syncWeeklyRules();
  const draft = (draftOwner && readReportDraft(draftKey(kind))) || fallback;
@@ -3637,6 +3844,7 @@ function restoreReportDraft(kind, fallback){
  if (kind === "weekly") {
   refreshWeeklyReport();
   renderHomeWeeklyPoints();
+  if (!skipCloud) openWeeklyDraftCloud();
  } else {filterCatalog();refreshReport();}
 }
 function legacyReportPeriod(body){
@@ -3692,7 +3900,7 @@ function recoverLegacyReport(kind, body, breakdown){
  }
  return {fields,entries};
 }
-async function openReportCorrection(item, row, button, user){
+async function openReportCorrection(item, row, button, user, feedback = null){
  const kind = item.kind;
  const submit = document.querySelector('[data-submit-report="'+kind+'"]');
  if (submit.disabled) return;
@@ -3703,7 +3911,7 @@ async function openReportCorrection(item, row, button, user){
  status.textContent = "Загружаем исходный документ…";
  try {
   const {data,error} = await client.from("portal_reports").select("body,form_data,review_reason,week_start,week_end,weekly_breakdown")
-   .eq("id",item.id).eq("author_id",user).eq("kind",kind).eq("review_status","rejected").single();
+   .eq("id",item.id).eq("author_id",user).eq("kind",kind).eq("review_status",item.review_status).single();
   if (accountId !== user || !accountRole || !row.isConnected) return;
   if (error || !data) throw new Error("Report unavailable");
   if (submit.disabled) return;
@@ -3716,9 +3924,12 @@ async function openReportCorrection(item, row, button, user){
    weeklyField("start").value = start;
    weeklyField("end").value = end;
   } else document.querySelector('[data-promo-tab="report"]').click();
-  setReportCorrection(kind,{id:item.id,review_reason:data.review_reason,week_start:kind === "weekly" ? weeklyField("start").value : null});
+  setReportCorrection(kind,{id:item.id,review_reason:data.review_reason,feedback,week_start:kind === "weekly" ? weeklyField("start").value : null});
   restoreReportDraft(kind,data.form_data || recoverLegacyReport(kind,data.body,data.weekly_breakdown));
-  saveReportDraft(kind);
+  if (kind !== "weekly") saveReportDraft(kind);
+  else if (feedback?.size) for(const [index,action] of weeklyActions.entries()){
+   if (feedback.has(String(action.id))) weeklyRows[index].closest(".catalogGroup").open = true;
+  }
   if (kind === "weekly") closeWeeklySubmittedView();
   go(kind === "weekly" ? "reports" : "promotion");
   document.querySelector('[data-report-correction="'+kind+'"] button').focus({preventScroll:true});
@@ -3788,11 +3999,12 @@ async function withdrawWeeklyReport(item, row, button, author){
 
   if (pendingReports.get(submit)?.id === item.id) pendingReports.delete(submit);
   if (item.week_start && draftOwner === author) {
-   const key = reportDraftKey("weekly")+"."+item.week_start;
-   const draft = readReportDraft(key) || item.form_data || recoverLegacyReport("weekly",item.body,item.weekly_breakdown);
+   const token = item.resubmission_of ? "correction."+item.resubmission_of : item.week_start;
+   const scope = {owner:author,token,key:reportDraftKey("weekly")+"."+token};
+   const draft = {...(readReportDraft(scope.key) || item.form_data || recoverLegacyReport("weekly",item.body,item.weekly_breakdown))};
    delete draft.submitted;
    draft.savedAt = new Date().toISOString();
-   try {localStorage.setItem(key,JSON.stringify(draft));} catch {}
+   stageWeeklyDraft(scope,draft);
    if (!reportCorrections.weekly && weeklyField("start").value === item.week_start) restoreReportDraft("weekly",draft);
   }
   const list = row.parentElement;
@@ -3830,7 +4042,8 @@ async function loadMyReports(kind, reportId){
  myReportLists.set(list,state);
  list.textContent = "Загрузка…";
  const fields = "id,kind,created_at,review_status,review_reason,week_start,week_end,weekly_points";
- const documentFields = reportId ? ",pdf_base64"+(kind === "weekly" ? ",body,form_data,weekly_breakdown" : "") : "";
+ const documentFields = (kind === "weekly" ? ",resubmission_of" : "") +
+  (reportId ? ",pdf_base64"+(kind === "weekly" ? ",body,form_data,weekly_breakdown" : "") : "");
  let query = client.from("portal_reports").select(fields+documentFields).eq("author_id",user).eq("kind",kind);
  if (reportId) query = query.eq("id",reportId);
  const {data,error} = await query.order("created_at",{ascending:false}).limit(50);
@@ -3841,6 +4054,7 @@ async function loadMyReports(kind, reportId){
   if (reportId && kind === "weekly") {list.scrollIntoView({block:"nearest"});loadHomeWeeklySummary();}
   return;
  }
+ const corrected = new Set(data.map(item => item.resubmission_of).filter(Boolean));
  for (const item of data) {
   const row = document.createElement("details");
   const heading = document.createElement("summary");
@@ -3894,14 +4108,42 @@ async function loadMyReports(kind, reportId){
    status.setAttribute("role","status");
    actions.append(withdraw,status);
   }
-  if (item.review_status === "rejected") {
+  const addCorrectionButton = feedback => {
+   if (corrected.has(item.id)) return;
    const edit = document.createElement("button");
    edit.type = "button";
    edit.className = "action secondary";
    edit.dataset.editRejected = "";
-   edit.textContent = "Исправить и отправить снова";
-   edit.onclick = () => openReportCorrection(item,row,edit,user);
+   edit.textContent = "Исправить";
+   edit.onclick = () => openReportCorrection(item,row,edit,user,feedback);
    actions.append(edit);
+  };
+  if (item.review_status === "rejected") addCorrectionButton(null);
+  if (kind === "weekly" && item.review_status === "approved") {
+   const reviewPanel = document.createElement("div");
+   row.append(reviewPanel);
+   row.addEventListener("toggle",async () => {
+    if (!row.open || row.dataset.reviewLoaded) return;
+    row.dataset.reviewLoaded = "loading";
+    try {
+     const {data:review,error} = await client.from("portal_weekly_item_reviews").select("items").eq("report_id",item.id).maybeSingle();
+     if (error) throw error;
+     if (accountId !== user || !row.isConnected) return;
+     if (review?.items) {
+      const breakdown = item.weekly_breakdown || (await client.from("portal_reports").select("weekly_breakdown").eq("id",item.id).single()).data?.weekly_breakdown;
+      if (accountId !== user || !row.isConnected) return;
+      if (!Array.isArray(breakdown)) throw Error("Review unavailable");
+      const feedback = weeklyReviewFeedback(breakdown,review.items);
+      reviewPanel.replaceChildren();
+      renderItemReview(reviewPanel,breakdown,review.items);
+      if (feedback.size) addCorrectionButton(feedback);
+     }
+     row.dataset.reviewLoaded = "yes";
+    } catch {
+     delete row.dataset.reviewLoaded;
+     if (accountId === user && row.isConnected) reviewPanel.textContent = "Не удалось загрузить замечания. Закрой и открой отчёт ещё раз.";
+    }
+   });
   }
   if (reportId) {
    const layout = document.createElement("div");
@@ -3913,6 +4155,20 @@ async function loadMyReports(kind, reportId){
   list.append(row);
  }
  if (reportId) list.scrollIntoView({block:"nearest"});
+}
+function weeklyReviewFeedback(breakdown,review){
+ const feedback = new Map();
+ const byTitle = new Map(weeklyActions.map(action => [action.title,String(action.id)]));
+ breakdown.forEach((item,index) => {
+  const decision = review[index];
+  if (!decision) return;
+  const id = item.id == null ? byTitle.get(item.title) || "legacy:"+item.title : String(item.id);
+  const note = typeof decision.note === "string" ? decision.note.trim() : "";
+  if (decision.count < item.count || note) {
+   feedback.set(id,{submitted:item.count,accepted:decision.count,note});
+  }
+ });
+ return feedback;
 }
 function setupReportDrafts(){
  for (const kind of ["weekly","promotion"]) {
