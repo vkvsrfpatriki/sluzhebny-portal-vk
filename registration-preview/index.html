@@ -164,12 +164,21 @@ main{padding:24px;max-width:1600px;width:100%;margin:auto}
 .portalLoginCard .discordEntry:hover:not(:disabled){background:#5363ed}
 .portalLoginCard button:focus-visible{outline:2px solid #c0d2ff;outline-offset:3px}
 @media(max-width:480px){.portalGate.portalPhotoLogin{padding:16px}.portalLoginCard{padding:28px 20px 24px}}
+.portalLogoImage{display:block;width:100%;height:auto;object-fit:contain}
+.portalLoginEmblem .portalLogoImage,.portalTop .emblem .portalLogoImage,.nav .ico .portalLogoImage{filter:brightness(0) invert(1)}
+.portalLoginEmblem .portalLogoImage{width:37px}
+.portalTop .emblem .portalLogoImage{width:30px}
+.nav .ico .portalLogoImage{width:17px}
+.reportPaperMark .portalLogoImage{width:50px;margin:0 auto 4px}
+.portalReportSeal .portalLogoImage{width:26px;margin:2px auto}
+.tilelabel .portalLogoImage{width:18px;filter:brightness(0) invert(1)}
 </style>
+<link rel="icon" type="image/png" href="../logo-vk.png">
 </head>
 <body>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle">
  <div class="portalLoginCard">
- <span class="portalLoginEmblem" aria-hidden="true">✦</span>
+ <span class="portalLoginEmblem" aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></span>
  <h1 id="portalLoginTitle">Военный Комиссариат</h1>
  <p id="portalAuthStatus" role="status"></p>
  <button id="portalDiscord" class="action discordEntry" type="button" disabled>Войти через Discord</button>
@@ -183,7 +192,7 @@ main{padding:24px;max-width:1600px;width:100%;margin:auto}
 </section>
 <div class="shell" hidden>
 <header class="top">
- <a class="brand homeBrand" href="./" data-go="home"><span class="emblem" aria-hidden="true">✦</span><h1>Военный Комиссариат</h1></a>
+ <a class="brand homeBrand" href="./" data-go="home"><span class="emblem" aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></span><h1>Военный Комиссариат</h1></a>
  <div class="topright">
   <div class="role" id="roleLabel" aria-live="polite">Сотрудник</div>
   <button id="portalModeSwitch" class="headerMode" type="button" aria-label="Режим комиссара" aria-pressed="false" hidden>
@@ -196,12 +205,12 @@ main{padding:24px;max-width:1600px;width:100%;margin:auto}
 <div class="layout">
 <aside><div class="navtitle">Навигация</div><nav class="nav" id="nav">
 <button type="button" class="active" data-page="home"><span class="ico">⌂</span>Главная</button>
-<button type="button" data-page="promotion"><span class="ico">✦</span>Повышение</button>
+<button type="button" data-page="promotion"><span class="ico" aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></span>Повышение</button>
 <button type="button" data-page="reports"><span class="ico">▤</span>Отчёты</button>
 <button type="button" data-page="training"><span class="ico">▱</span>Обучение</button>
 <button type="button" data-page="staff"><span class="ico">♟</span>Состав ВК</button>
 <button type="button" data-page="documents"><span class="ico">▣</span>Документация ВК</button>
-<button type="button" data-page="rating"><span class="ico">★</span>Топ сотрудников недели</button>
+<button type="button" data-page="rating"><span class="ico" aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></span>Топ сотрудников недели</button>
 <button type="button" data-page="notifications"><span class="ico">♢</span>Уведомления</button>
 </nav><div class="asidefoot">◉ Защищённый служебный интерфейс<br><br>Демонстрационный макет · данные условные</div></aside>
 <main>
@@ -219,14 +228,14 @@ main{padding:24px;max-width:1600px;width:100%;margin:auto}
 <div class="content"><div class="tiles">
 <div class="tile" data-go="profile"><img src="staff.jpg" alt="Личный профиль"><div class="tilelabel"><span><i>◉</i>Мой профиль</span>↗</div></div>
 <div class="tile" data-go="reports"><img src="reports.jpg" alt="Заполнение служебного отчёта"><div class="tilelabel"><span><i>▤</i>Еженедельный отчёт</span>↗</div></div>
-<div class="tile" data-go="promotion"><img src="promotion.jpg" alt="Повышение в звании"><div class="tilelabel"><span><i>✦</i>Рапорт на повышение</span>↗</div></div>
-<div class="tile" data-go="rating"><img src="rating.jpg" alt="Командная подготовка военнослужащих"><div class="tilelabel"><span><i>★</i>Топ сотрудников</span>↗</div></div>
+<div class="tile" data-go="promotion"><img src="promotion.jpg" alt="Повышение в звании"><div class="tilelabel"><span><i aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></i>Рапорт на повышение</span>↗</div></div>
+<div class="tile" data-go="rating"><img src="rating.jpg" alt="Командная подготовка военнослужащих"><div class="tilelabel"><span><i aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></i>Топ сотрудников</span>↗</div></div>
 <div class="tile" data-go="staff"><img src="staff.jpg" alt="Военнослужащие на построении"><div class="tilelabel"><span><i>♟</i>Состав ВК</span>↗</div></div>
 <div class="tile" data-go="documents"><img src="documents.jpg" alt="Служебные документы"><div class="tilelabel"><span><i>▣</i>Документация ВК</span>↗</div></div>
 <div class="tile" data-go="notifications"><img src="notifications.jpg" alt="Служебные уведомления"><div class="tilelabel"><span><i>♢</i>Уведомления</span>↗</div></div>
 <div class="tile" data-go="training"><img src="training.jpg" alt="Занятие в учебном классе"><div class="tilelabel"><span><i>▱</i>Обучение</span>↗</div></div>
 </div><div class="rightcol">
-<div class="widget"><h4>★ Ваш профиль</h4><div class="profileRole">Сотрудник ВК</div><p class="muted">Иванов Алексей · № 014</p><p class="muted">Дата вступления: 12.06.2026</p></div>
+<div class="widget"><h4>Ваш профиль</h4><div class="profileRole">Сотрудник ВК</div><p class="muted">Иванов Алексей · № 014</p><p class="muted">Дата вступления: 12.06.2026</p></div>
 <div class="widget"><h4>♢ Последние уведомления</h4><div class="notice"><span class="dot"></span>Напоминание о недельном отчёте</div><div class="notice"><span class="dot"></span>Обновлены документы ВК</div><div class="notice"><span class="dot"></span>Опубликовано объявление руководства</div></div>
 <div class="widget"><h4>Памятка</h4><p class="muted">Проверяйте уведомления и своевременно отправляйте недельный отчёт.</p></div>
 </div></div></section>
@@ -668,7 +677,7 @@ function refreshReport(){
  }).join("");
 
  doc.innerHTML =
-  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true">✦</span>'+
+  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></span>'+
   '<b>МИНИСТЕРСТВО ОБОРОНЫ РОССИЙСКОЙ ФЕДЕРАЦИИ<br>ВОЕННЫЙ КОМИССАРИАТ</b></header>'+
   '<div class="reportRecipient"><b>Кому:</b> Военному комиссару<br><b>От:</b> '+field("currentRank")+' '+field("name")+'<br>'+field("position")+'</div>'+
   '<h2>РАПОРТ</h2><div class="reportSubtitle"><b>О присвоении очередного воинского звания</b><span class="reportDocumentNumber">№ '+field("number")+'</span></div>'+
@@ -892,7 +901,7 @@ function refreshWeeklyReport(){
  const invalidPeriod = start.value && end.value && start.value > end.value;
  end.setCustomValidity(invalidPeriod ? "Конец периода должен быть не раньше начала." : "");
  weeklyDocument.innerHTML =
-  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true">✦</span><b>МИНИСТЕРСТВО ОБОРОНЫ РОССИЙСКОЙ ФЕДЕРАЦИИ<br>ВОЕННЫЙ КОМИССАРИАТ</b></header>'+
+  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true"><img src="../logo-vk.png" alt="" class="portalLogoImage"></span><b>МИНИСТЕРСТВО ОБОРОНЫ РОССИЙСКОЙ ФЕДЕРАЦИИ<br>ВОЕННЫЙ КОМИССАРИАТ</b></header>'+
   '<div class="reportRecipient"><b>Кому:</b> '+field("recipient")+'<br><b>От:</b> '+field("rank")+' '+field("name")+'<br>'+field("position")+'</div>'+
   '<h2>РАПОРТ</h2><div class="reportSubtitle"><b>О результатах служебной деятельности за отчётную неделю</b><span class="reportDocumentNumber">№ '+field("number")+'</span></div>'+
   '<p class="reportProse">Докладываю Вам о результатах выполнения служебных обязанностей и проведённых мероприятиях за установленный отчётный период.</p>'+

@@ -6,6 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Служебный портал ВК</title>
+<link rel="icon" type="image/png" href="./logo-vk.png">
 <style>
 :root{--bg:#0a100d;--panel:#111b15;--panel2:#17251b;--line:#304936;--green:#315f3b;--green2:#497b4c;--text:#eef2ec;--muted:#aab7aa;--gold:#d8bd79}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif}
@@ -477,13 +478,20 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .nav .portalGuideLink{display:flex;gap:10px;align-items:center;color:var(--muted);padding:8px 10px;min-height:46px;border:1px solid transparent;border-radius:10px;font-weight:620;line-height:1.2}
 .nav .portalGuideLink:hover{background:#1d302d;color:var(--text);border-color:#3c6154}
 @media(max-width:1050px){.nav .portalGuideLink{font-size:13px;min-height:41px;padding:5px 8px;white-space:nowrap}}
+.portalLogoImage{display:block;width:100%;height:auto;object-fit:contain}
+.portalLoginEmblem .portalLogoImage,.portalTop .emblem .portalLogoImage,.nav .ico .portalLogoImage{filter:brightness(0) invert(1)}
+.portalLoginEmblem .portalLogoImage{width:37px}
+.portalTop .emblem .portalLogoImage{width:30px}
+.nav .ico .portalLogoImage{width:17px}
+.reportPaperMark .portalLogoImage{width:50px;margin:0 auto 4px}
+.portalReportSeal .portalLogoImage{width:26px;margin:2px auto}
 </style>
 </head>
 <body>
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle" hidden>
  <div class="portalLoginCard">
- <span class="portalLoginEmblem" aria-hidden="true">✦</span>
+ <span class="portalLoginEmblem" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span>
  <h1 id="portalLoginTitle">Военный Комиссариат</h1>
  <p id="portalAuthStatus" role="status"></p><button id="portalRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button>
  <button id="portalDiscord" class="action discordEntry" type="button" disabled>Войти через Discord</button>
@@ -501,7 +509,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <div class="shell" hidden>
 <header class="top portalTop">
  <div class="portalTopInner">
- <a class="brand homeBrand" href="./" data-go="reports"><span class="emblem" aria-hidden="true">✦</span><h1>Военный Комиссариат</h1></a>
+ <a class="brand homeBrand" href="./" data-go="reports"><span class="emblem" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span><h1>Военный Комиссариат</h1></a>
  <div class="topright">
   <div class="role" id="roleLabel" aria-live="polite">Сотрудник</div>
   <div id="portalStaffMode" class="headerMode" role="group" aria-label="Режим просмотра портала" hidden>
@@ -516,7 +524,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <div class="layout">
 <aside><div class="navtitle">Навигация</div><nav class="nav" id="nav">
 <button type="button" class="active" data-page="reports" aria-current="page"><span class="ico">▤</span>Отчёты за неделю</button>
-<button type="button" data-page="rating"><span class="ico">★</span>Топ сотрудников</button>
+<button type="button" data-page="rating"><span class="ico" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span>Топ сотрудников</button>
 <a class="portalGuideLink" href="./help/"><span class="ico" aria-hidden="true">?</span>Как пользоваться порталом</a>
 <div id="weeklyAdministration" class="navLeadership" hidden>
  <div class="navtitle">Для руководства</div>
@@ -1112,7 +1120,7 @@ function reportCriterionState(criterion, total, threshold, actions){
 
 function reportCertification(rank, name){
  const stamp = '<div class="portalReportSeal" aria-label="Игровая печать Военного Комиссариата">'+
-  '<span>ВОЕННЫЙ</span><span>КОМИССАРИАТ</span><strong aria-hidden="true">✦</strong></div>';
+  '<span>ВОЕННЫЙ</span><span>КОМИССАРИАТ</span><strong aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></strong></div>';
  const autograph = name.trim() ? '<span class="portalReportAutograph" aria-label="Игровая подпись">'+reportEscape(name.trim())+'</span>' : '';
  return '<div class="reportSignature portalReportCertification">'+stamp+
   '<div class="portalReportSigner"><b>Рапорт составил:</b>'+autograph+
@@ -1166,7 +1174,7 @@ function refreshReport(){
  }).join("");
 
  doc.innerHTML =
-  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true">✦</span>'+
+  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span>'+
   '<b>МИНИСТЕРСТВО ОБОРОНЫ РОССИЙСКОЙ ФЕДЕРАЦИИ<br>ВОЕННЫЙ КОМИССАРИАТ</b></header>'+
   '<div class="reportRecipient"><b>Кому:</b> Военному комиссару<br><b>От:</b> '+field("currentRank")+' '+field("name")+'</div>'+
   '<h2>РАПОРТ</h2><div class="reportSubtitle"><b>О присвоении очередного воинского звания</b><span class="reportDocumentNumber">№ '+field("number")+'</span></div>'+
@@ -1463,7 +1471,7 @@ function refreshWeeklyReport(){
  const invalidPeriod = start.value && end.value && start.value > end.value;
  end.setCustomValidity(invalidPeriod ? "Конец периода должен быть не раньше начала." : "");
  weeklyDocument.innerHTML =
-  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true">✦</span><b>МИНИСТЕРСТВО ОБОРОНЫ РОССИЙСКОЙ ФЕДЕРАЦИИ<br>ВОЕННЫЙ КОМИССАРИАТ</b></header>'+
+  '<header class="docCenter reportPaperHeader"><span class="reportPaperMark" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span><b>МИНИСТЕРСТВО ОБОРОНЫ РОССИЙСКОЙ ФЕДЕРАЦИИ<br>ВОЕННЫЙ КОМИССАРИАТ</b></header>'+
   '<div class="reportRecipient"><b>Кому:</b> '+field("recipient")+'<br><b>От:</b> '+field("rank")+' '+field("name")+'</div>'+
   '<h2>РАПОРТ</h2><div class="reportSubtitle"><b>О результатах служебной деятельности за отчётную неделю</b><span class="reportDocumentNumber">№ '+field("number")+'</span></div>'+
   '<p class="reportProse">Докладываю Вам о результатах выполнения служебных обязанностей и проведённых мероприятиях за установленный отчётный период.</p>'+
