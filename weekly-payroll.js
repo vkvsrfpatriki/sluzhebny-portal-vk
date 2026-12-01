@@ -1,0 +1,483 @@
+const positions = {
+ employee: 'Сотрудник ВК',
+ senior_staff: 'Старший состав',
+ deputy: 'ЗВК',
+ commissioner: 'Комиссар',
+ deputy_chief_of_staff: 'Заместитель начальника штаба',
+ chief_of_staff: 'Начальник штаба'
+};
+const salary = {
+ employee: [55000, 110000, 220000, 0],
+ senior_staff: [65000, 130000, 260000, 0],
+ deputy: [75000, 150000, 300000, 0],
+ commissioner: [80000, 160000, 320000, 0],
+ deputy_chief_of_staff: [85000, 170000, 340000, 0],
+ chief_of_staff: [85000, 170000, 340000, 0]
+};
+const defaultPay = {
+ 1:12500, 2:11500, 3:9500, 4:13000, 5:0, 6:7500, 7:13500, 10:5000, 11:7000,
+ 12:30000, 13:8500, 14:12000, 15:10500, 16:50000, 18:7500, procedure:9500, academyOath:5000, thanks:2500
+};
+const salaryFields = [['zero','Без минимума'],['min','Минимум'],['normal','Норма'],['cap','Предел с доплатой (0 — без предела)']];
+const settingGroups = [
+ ['План недели', [['pointMin','Минимум баллов'],['pointTarget','Норма баллов'],['actionMin','Минимум зачтённых действий'],['actionTarget','Норма зачтённых действий']]],
+ ['Вычеты и надбавки', [['deductionLow','Вычет без минимума, %',100],['deductionMin','Вычет при минимуме, %',100],
+  ['awardMin','Минимальная награда из фонда'],['awardMax','Максимальная награда из фонда'],['seniorMax','Максимум премии старшего состава']]],
+ ['Фонд и срок', [['fundMin','Нижняя граница фонда'],['fundMax','Верхняя граница фонда'],['deadlineHour','Час по МСК',23]]]
+];
+const weekdays = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const statuses = {missing:'Не сдали',pending:'На проверке',approved:'Одобрен',rejected:'Отклонён',late:'После срока'};
+const amount = new Intl.NumberFormat('ru-RU');
+const maxAmount = 1000000000;
+const zeroAdjustments = {award:0,senior:0,budget:0};
+const format = (n) => amount.format(n);
+const sum = (rows, key) => rows.reduce((total,row) => total + row[key],0);
+
+function actionRate(action) {
+ return {pay:defaultPay[action.id] || 0,plan:Number(action.category ?? action.group) === 0};
+}
+function settingsFor(saved, catalog) {
+ return {
+  pointMin:catalog.minimum,pointTarget:catalog.target,actionMin:5,actionTarget:10,
+  deductionLow:50,deductionMin:20,awardMin:100000,awardMax:700000,seniorMax:500000,
+  fundMin:8000000,fundMax:20000000,deadlineDay:6,deadlineHour:19,
+  positions:Object.fromEntries(Object.entries(salary).map(([id,values]) => [
+   id,Object.fromEntries(salaryFields.map(([key],index) => [key,values[index]]))
+  ])),
+  ...saved,
+  rates:{...Object.fromEntries(catalog.actions.map(action => [action.id,actionRate(action)])),...saved?.rates}
+ };
+}
+function deadlineFor(week, cfg) {
+ return Date.parse(week+'T00:00:00+03:00') + (cfg.deadlineDay * 24 + cfg.deadlineHour) * 3600000;
+}
+function share(wants, available) {
+ const total = wants.reduce((a,b) => a+b,0);
+ if (available <= 0 || !total) return wants.map(() => 0);
+ if (available >= total) return wants;
+ return wants.map(want => Number(BigInt(available) * BigInt(want) / BigInt(total)));
+}
+export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
+ const byTitle = new Map(catalog.actions.map(action => [action.title,String(action.id)]));
+ const deadline = deadlineFor(week,cfg);
+ const rows = people.map(person => {
+  const extra = adjustments[person.id] || zeroAdjustments;
+  const role = Object.hasOwn(cfg.positions,extra.position) ? extra.position : person.role;
+  const salary = cfg.positions[role];
+  const late = !!person.submitted && Date.parse(person.submitted) > deadline;
+  const eligible = !!person.approvedId && Date.parse(person.approvedAt) <= deadline && !!salary;
+  let actions = 0;
+  let actionPay = 0;
+  const counts = new Map();
+  for (const [index,item] of (Array.isArray(person.items) ? person.items : []).entries()) {
+   const id = item.id || byTitle.get(item.title) || 'legacy:'+item.title;
+   const count = person.review?.[index]?.count ?? item.count;
+   counts.set(id,(counts.get(id) || 0) + count);
+   if (!eligible) continue;
+   const rate = Object.hasOwn(cfg.rates,id) ? cfg.rates[id] : undefined;
+   if (rate?.plan) actions += count;
+   actionPay += (rate?.pay || 0) * count;
+  }
+  const points = eligible ? person.approvedPoints || 0 : 0;
+  const level = points >= cfg.pointTarget && actions >= cfg.actionTarget ? 'normal'
+   : points >= cfg.pointMin && actions >= cfg.actionMin ? 'min' : 'zero';
+  const deduction = eligible ? Math.round(actionPay * ({normal:0,min:cfg.deductionMin,zero:cfg.deductionLow}[level]) / 100) : 0;
+  const fixed = eligible ? salary[level] : 0;
+  return {person,role,late,eligible,points,level,counts,actions,actionPay,deduction,fixed,base:fixed+actionPay-deduction,
+   requestedAward:eligible && extra.award >= cfg.awardMin ? Math.min(extra.award,cfg.awardMax) : 0,
+   requestedSenior:eligible && role === 'senior_staff' ? Math.min(extra.senior,cfg.seniorMax) : 0,
+   cap:salary?.cap || 0,budget:extra.budget};
+ });
+ const base = sum(rows,'base');
+ let left = fund - base;
+ const awards = share(rows.map(row => row.requestedAward),left);
+ left -= awards.reduce((total,n) => total+n,0);
+ const senior = share(rows.map(row => row.requestedSenior),left);
+ left -= senior.reduce((total,n) => total+n,0);
+ const weights = rows.map(row => row.base);
+ const weight = weights.reduce((total,n) => total+n,0);
+ // Пропорция по базовой выплате. Предел применяется к доплате, сохраняя оклад и заработанное за действия.
+ for (const [index,row] of rows.entries()) {
+  row.award = awards[index];
+  row.senior = senior[index];
+  const portion = left > 0 && weight ? Number(BigInt(left) * BigInt(weights[index]) / BigInt(weight)) : 0;
+  row.add = row.cap ? Math.min(portion,Math.max(0,row.cap-row.base-row.award-row.senior)) : portion;
+  row.fundTotal = row.base + row.award + row.senior + row.add;
+  row.total = row.fundTotal + row.budget;
+ }
+ const spent = sum(rows,'fundTotal');
+ return {rows,base,spent,remaining:fund-spent,other:sum(rows,'budget')};
+}
+
+function node(tag,text,className) {
+ const el = document.createElement(tag);
+ if (text != null) el.textContent = text;
+ if (className) el.className = className;
+ return el;
+}
+function button(label,callback,primary=false) {
+ const el = node('button',label,primary ? 'action' : 'action secondary');
+ el.type = 'button';
+ el.addEventListener('click',callback);
+ return el;
+}
+function numberInput(value,max=maxAmount) {
+ const el = document.createElement('input');
+ Object.assign(el,{type:'number',min:0,max,step:1,required:true,value});
+ return el;
+}
+function labeled(label,input) {
+ const el = node('label',label);
+ el.append(input);
+ return el;
+}
+function checkbox(label,checked) {
+ const input = document.createElement('input');
+ Object.assign(input,{type:'checkbox',checked});
+ return {input,label:labeled(label,input)};
+}
+function table(headers) {
+ const t = node('table',null,'fakeTable');
+ const header = t.createTHead().insertRow();
+ for (const label of headers) header.append(node('th',label));
+ t.createTBody();
+ const wrap = node('div',null,'payrollScroll');
+ wrap.append(t);
+ return {wrap,body:t.tBodies[0]};
+}
+function rowOf(body,values) {
+ const row = body.insertRow();
+ for (const value of values) {
+  const cell = row.insertCell();
+  if (value instanceof Node) cell.append(value);
+  else cell.textContent = value ?? '';
+ }
+ return row;
+}
+function csv(rows,week) {
+ const value = input => {
+  let text = String(input ?? '');
+  if (/^[\s]*[=+@-]/.test(text)) text = "'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+ };
+ download('\uFEFF'+rows.map(row => row.map(value).join(';')).join('\r\n'),'vedomost-'+week+'.csv','text/csv;charset=utf-8');
+}
+function download(data,name,type) {
+ const url = URL.createObjectURL(new Blob([data],{type}));
+ const link = node('a');
+ link.href = url;
+ link.download = name;
+ link.click();
+ setTimeout(() => URL.revokeObjectURL(url),2000);
+}
+function reportError(error) {
+ return error.code === '40001' ? 'Данные уже изменились. Обнови раздел и повтори ввод.'
+  : error.code === '42501' ? 'Доступ к разделу изменился.' : 'Не удалось сохранить данные. Проверь значения и повтори.';
+}
+
+export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, refreshCatalog, go, formatPeriod, openReport}) {
+ const panel = document.getElementById('portalPayroll');
+ const setup = document.getElementById('payrollConfig');
+ const date = document.getElementById('payrollWeek');
+ const workspace = document.getElementById('payrollWorkspace');
+ const status = document.getElementById('payrollStatus');
+ let epoch = 0;
+ let dirty = false;
+ const update = async (target,task) => {
+  target.disabled = true;
+  try { await task(); } finally { target.disabled = false; }
+ };
+ async function call(name,args) {
+  const {data,error} = await rpc(name,args);
+  if (error) throw error;
+  return data;
+ }
+ async function viewConfig() {
+  const version = ++epoch;
+  setup.textContent = 'Загрузка ставок…';
+  const week = currentWeek();
+  try {
+   await refreshCatalog();
+   const data = await call('portal_payroll_week',{selected_week:week,settings_only:true});
+   if (!allowed() || version !== epoch) return;
+   const catalog = catalogFor(week);
+   const cfg = settingsFor(data.rules?.settings,catalog);
+   const form = node('form',null,'payrollForm');
+   const message = node('p','Настройки действуют с недели '+formatPeriod(...period(week,0))+'.','muted');
+   message.setAttribute('role','status');
+   const fields = new Map();
+   for (const [title,entries] of settingGroups) {
+    const group = node('fieldset');
+    group.append(node('legend',title));
+    for (const [key,label,max] of entries) {
+     const input = numberInput(cfg[key],max);
+     fields.set(key,input);
+     group.append(labeled(label,input));
+    }
+    if (title === 'Фонд и срок') {
+     const select = node('select');
+     weekdays.forEach((day,index) => select.add(new Option(day,index)));
+     select.value = cfg.deadlineDay;
+     fields.set('deadlineDay',select);
+     group.append(labeled('День окончания отчётной недели',select));
+    }
+    form.append(group);
+   }
+   const wages = table(['Роль',...salaryFields.map(([,label]) => label)]);
+   const salaryInputs = {};
+   for (const [id,label] of Object.entries(positions)) {
+    const inputs = salaryFields.map(([key]) => numberInput(cfg.positions[id][key]));
+    salaryFields.forEach(([,label],i) => inputs[i].setAttribute('aria-label',label+' — '+positions[id]));
+    rowOf(wages.body,[label,...inputs]);
+    salaryInputs[id] = inputs;
+   }
+   form.append(node('h3','Оклады по ролям'),wages.wrap);
+   const rates = table(['Действие','Баллы за раз','Выплата за раз','Входит в план по действиям']);
+   const inputs = [];
+   for (const action of catalog.actions) {
+    const rate = cfg.rates[action.id];
+    const pay = numberInput(rate.pay);
+    pay.setAttribute('aria-label','Выплата за раз — '+action.title);
+    const plan = checkbox('Учитывать',rate.plan);
+    plan.input.setAttribute('aria-label','Входит в план — '+action.title);
+    rowOf(rates.body,[action.title,action.rate,pay,plan.label]);
+    inputs.push([action.id,pay,plan.input]);
+   }
+   form.append(node('h3','Выплаты за действия'),rates.wrap);
+   const save = node('button','Сохранить настройки выплат','action');
+   save.type = 'submit';
+   form.append(save,button('Восстановить значения по умолчанию',() => {
+    const defaults = settingsFor(null,catalog);
+    for (const [key,input] of fields) input.value = defaults[key];
+    for (const [id,inputs] of Object.entries(salaryInputs)) salaryFields.forEach(([key],i) => {inputs[i].value = defaults.positions[id][key];});
+    for (const [id,pay,plan] of inputs) {pay.value = defaults.rates[id].pay;plan.checked = defaults.rates[id].plan;}
+    message.textContent = 'Значения восстановлены в форме. Нажми «Сохранить настройки выплат», чтобы применить.';
+   }),message);
+   form.addEventListener('submit',async event => {
+    event.preventDefault();
+    if (!allowed()) return;
+    if (week !== currentWeek()) {message.textContent = 'Началась новая неделя. Открой настройки снова.';return;}
+    if (!window.confirm('Пересчитать выплаты с выбранной недели по новым ставкам?')) return;
+    const values = {...cfg,...Object.fromEntries([...fields].map(([key,input]) => [key,Number(input.value)])),
+     rates:{...cfg.rates,...Object.fromEntries(inputs.map(([id,pay,plan]) => [id,{pay:pay.valueAsNumber,plan:plan.checked}]))},
+     positions:Object.fromEntries(Object.entries(salaryInputs).map(([id,inputs]) =>
+      [id,Object.fromEntries(salaryFields.map(([key],i) => [key,inputs[i].valueAsNumber]))]))
+    };
+    await update(save,async () => {
+     try {
+      await call('portal_save_payroll_rules',{selected_week:week,expected_revision:data.rules?.revision ?? null,new_settings:values});
+      await viewConfig();
+     } catch (error) {if (form.isConnected) message.textContent = reportError(error);}
+    });
+   });
+   setup.replaceChildren(form);
+  } catch {
+   if (allowed() && version === epoch) setup.textContent = 'Не удалось загрузить настройки выплат.';
+  }
+ }
+
+ async function view(week) {
+  const version = ++epoch;
+  dirty = false;
+  date.value = week;
+  workspace.replaceChildren();
+  status.textContent = 'Загрузка ведомости…';
+  try {
+   const [data] = await Promise.all([call('portal_payroll_week',{selected_week:week}),refreshCatalog()]);
+   if (!allowed() || version !== epoch) return;
+   render(week,data);
+   status.textContent = formatPeriod(...period(week,0));
+  } catch {
+   if (allowed() && version === epoch) status.textContent = 'Не удалось загрузить ведомость. Попробуй обновить раздел.';
+  }
+ }
+ function render(week,data) {
+  const catalog = catalogFor(week);
+  const cfg = settingsFor(data.rules?.settings,catalog);
+  const weekData = data.week;
+  const settings = {fund:weekData?.fund || 0,adjustments:{...weekData?.adjustments}};
+  const deadline = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(deadlineFor(week,cfg));
+  const form = node('form',null,'payrollForm');
+  const fund = numberInput(settings.fund);
+  const note = node('textarea');
+  note.maxLength = 1000;
+  note.value = weekData?.note || '';
+  note.rows = 2;
+  const notice = node('p',null,'muted');
+  notice.setAttribute('role','status');
+  const summary = node('p',null,'payrollSummary');
+  const output = node('div');
+  const editor = node('div');
+  const save = node('button','Сохранить фонд и выплаты','action');
+  save.type = 'submit';
+  const filter = node('select');
+  filter.add(new Option('Все статусы',''));
+  for (const [id,label] of Object.entries(statuses)) filter.add(new Option(label,id));
+  const search = node('input');
+  search.type = 'search';
+  search.placeholder = 'Имя или статик';
+  const groups = node('div',null,'row');
+  const allActions = checkbox('Показать все действия',false);
+  groups.append(labeled('Статус',filter),labeled('Поиск',search),allActions.label);
+  let calculation;
+  const readFund = () => fund.validity.valid ? fund.valueAsNumber : 0;
+  const draw = () => {
+   settings.fund = readFund();
+   calculation = calculatePayroll(data.people,cfg,catalog,settings.fund,settings.adjustments,week);
+   const query = search.value.trim().toLocaleLowerCase('ru');
+   const rows = calculation.rows.filter(row => {
+    const state = row.late ? 'late' : row.person.status || 'missing';
+    return (!filter.value || state === filter.value) && [row.person.name,row.person.static].some(value => value?.toLocaleLowerCase('ru').includes(query));
+   });
+   const used = new Map();
+   for (const row of calculation.rows) for (const [id,count] of row.counts) if (count) used.set(id,id.startsWith('legacy:') ? id.slice(7) : id);
+   const actions = catalog.actions.filter(action => allActions.input.checked || used.has(String(action.id)));
+   const knownIds = new Set(catalog.actions.map(action => String(action.id)));
+   const columns = [...actions,...[...used].filter(([id]) => !knownIds.has(id)).map(([id,title]) => ({id,title}))];
+   const roster = table(['Сотрудник','Статус','Роль','Баллы','План','Оклад','За действия','Вычет','Доля фонда','Награда','Премия СС','Из бюджета','Итого',...columns.map(col => col.title)]);
+   for (const row of rows) {
+    const p = row.person;
+    const label = p.name + (p.static ? ' · '+p.static : '');
+    const name = button(label,() => edit(row));
+    name.classList.add('payrollName');
+    const plan = row.eligible ? {normal:'Норма',min:'Минимум',zero:'Не выполнен'}[row.level]+' · '+row.actions : '—';
+    rowOf(roster.body,[name,statuses[row.late ? 'late' : p.status || 'missing'],positions[row.role] || '—',row.points,plan,
+     ...[row.fixed,row.actionPay,row.deduction,row.add,row.award,row.senior,row.budget,row.total].map(format),
+     ...columns.map(col => row.counts.get(String(col.id)) || '—')]);
+   }
+   output.replaceChildren(rows.length ? roster.wrap : node('p','Сотрудники не найдены.'));
+   summary.textContent = 'Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
+   if (calculation.remaining < 0) summary.textContent += ' · Средств на базовые выплаты не хватает';
+  };
+  function edit(row) {
+   const p = row.person;
+   const extra = settings.adjustments[p.id] || zeroAdjustments;
+   const edit = node('fieldset');
+   edit.append(node('legend',p.name+(p.static ? ' · '+p.static : '')));
+   const role = node('select');
+   role.add(new Option('Из профиля',''));
+   for (const [id,label] of Object.entries(positions)) role.add(new Option(label,id));
+   role.value = extra.position || '';
+   const award = numberInput(extra.award,cfg.awardMax);
+   const senior = numberInput(extra.senior,cfg.seniorMax);
+   const budget = numberInput(extra.budget);
+   edit.append(labeled('Роль для расчёта этой недели',role),labeled('Награда из фонда',award),labeled('Премия старшего состава',senior),labeled('Награда из отдельного бюджета',budget));
+   const missing = row.eligible && row.level !== 'normal'
+    ? 'До нормы: '+Math.max(0,cfg.pointTarget-row.points)+' баллов, '+Math.max(0,cfg.actionTarget-row.actions)+' действий.'
+    : '';
+   if (p.reportId) edit.append(button('Открыть отчёт в проверке',() => openReport(week,p)));
+   edit.append(node('p',missing,'muted'),button('Применить к ведомости',() => {
+    if (![award,senior,budget].every(input => input.reportValidity())) return;
+    if (award.valueAsNumber > 0 && award.valueAsNumber < cfg.awardMin) {
+     award.setCustomValidity('Минимальная награда: '+format(cfg.awardMin));
+     award.reportValidity();
+     award.setCustomValidity('');
+     return;
+    }
+    settings.adjustments[p.id] = {award:award.valueAsNumber,senior:senior.valueAsNumber,budget:budget.valueAsNumber,position:role.value};
+    dirty = true;
+    editor.replaceChildren();
+    notice.textContent = 'Изменения внесены в ведомость. Сохрани, чтобы они сохранились после обновления.';
+    draw();
+   }),button('Закрыть',() => editor.replaceChildren()));
+   editor.replaceChildren(edit);
+   edit.scrollIntoView({block:'nearest'});
+  }
+  const controls = node('div',null,'row');
+  const list = () => [['Имя Фамилия','Статик','Сумма премии'],...calculation.rows.map(row => [row.person.name,row.person.static,row.total])];
+  controls.append(save,button('Скачать ведомость CSV',() => csv(list(),week)),
+   button('Скачать список TXT',() => {
+    const lines = list().slice(1).map(row => row.join(' | '));
+    download(lines.join('\n'),'vedomost-'+week+'.txt','text/plain;charset=utf-8');
+   }));
+  form.append(node('p','Срок сдачи: '+deadline+' МСК','muted'),labeled('Общий фонд',fund),labeled('Примечание к ведомости',note),controls,notice,
+   summary,groups,editor,output);
+  if (data.archive.length) {
+   const archive = node('details');
+   archive.append(node('summary','Удалённые отчёты · '+data.archive.length));
+   const list = node('ul');
+   for (const item of data.archive) list.append(node('li',(item.name || 'Сотрудник')+' · '+new Date(item.deletedAt).toLocaleString('ru-RU')+' · '+(statuses[item.status] || '—')));
+   archive.append(list);
+   form.append(archive);
+  }
+  form.addEventListener('submit',async event => {
+   event.preventDefault();
+   if (!allowed()) return;
+   if (editor.childElementCount) {notice.textContent = 'Примени или закрой открытое изменение сотрудника.';return;}
+   if (settings.fund && (settings.fund < cfg.fundMin || settings.fund > cfg.fundMax)) {
+    notice.textContent = 'Фонд должен быть от '+format(cfg.fundMin)+' до '+format(cfg.fundMax)+'.';
+    return;
+   }
+   await update(save,async () => {
+    try {
+     await call('portal_save_payroll_week',{selected_week:week,expected_revision:weekData?.revision ?? null,
+      new_fund:settings.fund,new_note:note.value,new_adjustments:settings.adjustments});
+     await view(week);
+     if (allowed() && date.value === week) status.textContent = 'Ведомость сохранена · '+formatPeriod(...period(week,0));
+    } catch (error) {if (form.isConnected) notice.textContent = reportError(error);}
+   });
+  });
+  fund.addEventListener('input',() => {dirty=true;draw();});
+  note.addEventListener('input',() => {dirty=true;});
+  search.addEventListener('input',draw);
+  filter.addEventListener('change',draw);
+  allActions.input.addEventListener('change',draw);
+  draw();
+  workspace.replaceChildren(form);
+ }
+ function openWeek(week) {
+  if (!allowed()) return;
+  if (dirty && !window.confirm('Перейти к другой неделе без сохранения ведомости?')) return;
+  panel.hidden = false;
+  go(panel.id);
+  view(week);
+ }
+ document.getElementById('portalOpenPayroll').addEventListener('click',() => openWeek(date.value || currentWeek()));
+ document.getElementById('portalOpenPayrollConfig').addEventListener('click',viewConfig);
+ document.getElementById('payrollDates').addEventListener('submit',event => {
+  event.preventDefault();
+  openWeek(period(date.value,0)[0]);
+ });
+ for (const step of panel.querySelectorAll('[data-payroll-week]')) step.addEventListener('click',() => {
+  const offset = Number(step.dataset.payrollWeek);
+  openWeek(offset ? period(date.value || currentWeek(),offset)[0] : currentWeek());
+ });
+ return {clear() {epoch++;dirty=false;date.value='';workspace.replaceChildren();setup.replaceChildren();}};
+}
+
+export function renderItemReview(container,items,review,save) {
+ if (!Array.isArray(items) || !items.length) return;
+ const detail = node('details',null,'payrollItemReview');
+ detail.append(node('summary',save ? 'Проверить действия по отдельности' : 'Решение по каждому действию'));
+ const form = node('form');
+ const rows = table(['Действие','Заявлено','Зачтено','Комментарий']);
+ const fields = items.map((item,index) => {
+  const decision = review?.[index];
+  const count = numberInput(decision?.count ?? item.count,item.count);
+  count.setAttribute('aria-label','Зачтено — '+item.title);
+  const note = node('input');
+  note.maxLength = 500;
+  note.value = decision?.note || '';
+  note.setAttribute('aria-label','Комментарий — '+item.title);
+  rowOf(rows.body,[item.title,item.count,save ? count : count.value,save ? note : note.value]);
+  return {count,note};
+ });
+ form.append(rows.wrap);
+ if (save) {
+  const submit = node('button','Одобрить с указанным количеством','action');
+  submit.type = 'submit';
+  const message = node('p',null,'muted');
+  message.setAttribute('role','status');
+  form.append(submit,message);
+  form.onsubmit = async event => {
+   event.preventDefault();
+   if (!window.confirm('Одобрить отчёт с указанными количествами?')) return;
+   submit.disabled = true;
+   try {await save(fields.map(({count,note}) => ({count:count.valueAsNumber,note:note.value.trim()})));}
+   catch (error) {message.textContent = reportError(error);}
+   finally {submit.disabled = false;}
+  };
+ }
+ detail.append(form);
+ container.append(detail);
+}

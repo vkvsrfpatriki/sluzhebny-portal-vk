@@ -254,6 +254,21 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .rulesTableWrap,.weeklyTopCard{overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:0 12px}
 #weeklyRulesForm .fakeTable{min-width:660px}
 #weeklyRulesForm :is(input,select){max-width:100%;width:100%;min-width:0;background:#0d1710;border:1px solid var(--line);border-radius:7px;color:var(--text);padding:8px;font:inherit}
+.payrollScroll{overflow:auto;margin:10px 0}
+.payrollScroll table{min-width:660px}
+#payrollWorkspace th,#payrollWorkspace td{white-space:nowrap}
+#payrollWorkspace :is(th,td):first-child{position:sticky;left:0;background:#131d15;z-index:1}
+.payrollForm :is(input:not([type="checkbox"]),select,textarea),#payrollDates input,.payrollItemReview input{box-sizing:border-box;min-width:0;background:#0d1710;border:1px solid var(--line);border-radius:7px;color:var(--text);padding:8px;font:inherit}
+.payrollForm :is(label,fieldset){min-width:0}
+.payrollForm label{display:block;color:var(--muted)}
+.payrollForm label input:not([type="checkbox"]),.payrollForm label select,.payrollForm label textarea{display:block;margin:4px 0 8px;width:100%}
+.payrollForm input[type="number"],.payrollItemReview input[type="number"]{max-width:130px}
+.payrollForm fieldset{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:9px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.payrollForm .row,.payrollForm>button{margin:8px 0}
+.payrollSummary{padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:var(--gold)}
+.payrollName.action{font-size:inherit;text-align:left;white-space:normal;min-width:130px}
+.payrollItemReview{margin:12px 0}
+.payrollItemReview summary{cursor:pointer}
 #weeklyRulesForm td:first-child{width:42%}
 #weeklyRulesForm input[type="number"]{max-width:110px}
 .rulesActions{justify-content:space-between;margin-top:12px}
@@ -346,6 +361,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  <button id="portalOpenLeadership" type="button" data-page="portalLeadership"><span class="ico">♟</span>Роли</button>
  <button id="portalOpenReports" type="button" data-page="portalReportsQueue"><span class="ico">✓</span>Проверка отчётов</button>
  <button id="portalOpenRules" type="button" data-page="portalRules"><span class="ico">≡</span>Критерии и баллы</button>
+ <button id="portalOpenPayroll" type="button" data-page="portalPayroll"><span class="ico">₽</span>Ведомость выплат</button>
 </div>
 </nav></aside>
 <main>
@@ -403,6 +419,19 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   </div>
  </form>
  <p id="weeklyRuleStatus" class="muted" role="status"></p>
+ <div class="row"><button id="portalOpenPayrollConfig" type="button" class="action secondary" aria-controls="payrollConfig">Оклады, ставки и правила выплат</button></div>
+ <div id="payrollConfig"></div>
+</section>
+<section id="portalPayroll" class="page panel" hidden>
+ <h2>Ведомость выплат</h2>
+ <form id="payrollDates" class="row">
+  <button type="button" class="action secondary" data-payroll-week="-1">← Неделя</button>
+  <label>Отчётная неделя <input id="payrollWeek" type="date" required></label>
+  <button type="submit" class="action secondary">Загрузить неделю</button>
+  <button type="button" class="action secondary" data-payroll-week="1">Неделя →</button>
+  <button type="button" class="action secondary" data-payroll-week="0">Текущая</button>
+ </form>
+ <p id="payrollStatus" role="status"></p><div id="payrollWorkspace"></div>
 </section>
 <div id="otherPages"></div>
 </main></div></div>
@@ -773,7 +802,7 @@ Object.entries(pages).forEach(([id,p]) => {
  }
  host.appendChild(section);
 });
-const portalPages = new Set(["reports","rating","profile","portalReportsQueue","portalLeadership","portalRules"]);
+const portalPages = new Set(["reports","rating","profile","portalReportsQueue","portalLeadership","portalRules","portalPayroll"]);
 function go(id) {
  const page = id === "home" ? "reports" : id;
  if (!portalPages.has(page)) return;
@@ -1154,11 +1183,15 @@ function weeklyDeadlineLabel(deadline, now){
  const seconds = secondsLeft%60;
  return (days ? days+" дн. " : "")+[hours,minutes,seconds].map((value) => String(value).padStart(2,"0")).join(":");
 }
+let weeklyDeadlineSettings;
 function updateWeeklyDeadline(){
- const [,sunday] = weeklyPeriod(weeklyToday(),0);
- const deadline = new Date(sunday+"T19:00:00+03:00");
+ const [monday] = weeklyPeriod(weeklyToday(),0);
+ const active = weeklyDeadlineSettings?.week === monday ? weeklyDeadlineSettings : {day:6,hour:19};
+ const hour = String(active.hour).padStart(2,"0")+":00";
+ const deadline = new Date(Date.parse(monday+"T"+hour+":00+03:00")+active.day*86400000);
+ const date = new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Moscow",dateStyle:"short"}).format(deadline);
  document.getElementById("weeklyDeadlineCountdown").textContent = weeklyDeadlineLabel(deadline,Date.now());
- document.getElementById("weeklyDeadlineDate").textContent = "До "+sunday.split("-").reverse().join(".")+" · 19:00 МСК";
+ document.getElementById("weeklyDeadlineDate").textContent = "До "+date+" · "+hour+" МСК";
 }
 updateWeeklyDeadline();
 window.setInterval(updateWeeklyDeadline,1000);
@@ -1274,6 +1307,8 @@ syncWeeklyProfile();
 refreshWeeklyReport();
 </script>
 <script type="module">
+import {setupPayroll,renderItemReview} from "./weekly-payroll.js?v=1";
+let payroll;
 // Use only the project's publishable key here.
 const config = {"url":"https://zrcimhwyrunblodtssne.supabase.co","publishableKey":"sb_publishable_VQZm8JVpSO1xVY2g4_Y0IQ_e-0ucq3K"};
 const gate = document.getElementById("portalGate");
@@ -1335,11 +1370,15 @@ function updatePortalMode(){
  document.getElementById("weeklyAdministration").hidden = !canOpenRoleDirectory();
  document.getElementById("portalOpenReports").hidden = !leadershipMode;
  document.getElementById("portalOpenRules").hidden = !leadershipMode;
+ document.getElementById("portalOpenPayroll").hidden = !leadershipMode;
  document.getElementById("manageEmployeeProfiles").hidden = !leadershipMode;
  document.getElementById("roleLabel").textContent = roles[accountRole] || "";
  if (!leadershipMode) {
   if (Object.values(reportQueuePanels).some(panel => panel.classList.contains("active")) ||
-      document.getElementById("portalRules").classList.contains("active")) go("reports");
+      document.getElementById("portalRules").classList.contains("active") ||
+      document.getElementById("portalPayroll").classList.contains("active")) go("reports");
+  document.getElementById("portalPayroll").hidden = true;
+  payroll?.clear();
   Object.values(reportQueues).forEach(closeReportsQueue);
   document.getElementById("portalRules").hidden = true;
  }
@@ -2242,12 +2281,29 @@ function makeReportRow(queue, report){
   loading = true;
   body.textContent = "Загрузка…";
   try {
-   const {data,error} = await client.from("portal_reports").select("pdf_base64,review_reason,form_data,body").eq("id",report.id).single();
+   const {data,error} = await client.from("portal_reports").select("pdf_base64,review_reason,form_data,body,weekly_breakdown").eq("id",report.id).single();
    if (!row.isConnected || !canAssignRoles()) return;
    if (error) throw error;
    body.replaceChildren();
    const pdfLinks = appendReportPdf(actions,body,report,data.pdf_base64,queue.urls);
    renderReviewEvidence(controls,report,data.form_data,data.body,pdfLinks);
+   if (report.kind === "weekly" && Array.isArray(data.weekly_breakdown)) {
+    if (report.review_status === "pending") {
+     renderItemReview(controls,data.weekly_breakdown,null,async accepted => {
+      if (!canAssignRoles()) return;
+      const result = await client.rpc("portal_review_weekly_items",{report_id:report.id,accepted});
+      if (result.error) throw result.error;
+      if (!row.isConnected || !canAssignRoles()) return;
+      await loadReports(queue,true);
+      queue.status.textContent = result.data ? "Решение по действиям сохранено." : "Отчёт уже рассмотрен или удалён.";
+      loadHomeWeeklySummary();
+      loadWeeklyTop();
+     });
+    } else if (report.review_status === "approved") {
+     const itemReview = await client.from("portal_weekly_item_reviews").select("items").eq("report_id",report.id).maybeSingle();
+     if (row.isConnected && canAssignRoles() && itemReview.data) renderItemReview(controls,data.weekly_breakdown,itemReview.data.items);
+    }
+   }
    if (!data.pdf_base64) {
     if (data.body) {
      const fallback = document.createElement("details");
@@ -2744,6 +2800,13 @@ async function refreshWeeklyRules(){
  if (!user || !accountRole) return false;
  const request = ++weeklyRulesRequest;
  try {
+  const [week] = weeklyPeriod(weeklyToday(),0);
+  client.rpc("portal_payroll_deadline",{selected_week:week}).then(result => {
+   if (accountId === user && request === weeklyRulesRequest && result.data) {
+    weeklyDeadlineSettings = {week,...result.data};
+    updateWeeklyDeadline();
+   }
+  }).catch(() => {});
   const {data,error} = await client.rpc("portal_report_rules");
   if (request !== weeklyRulesRequest || accountId !== user || !accountRole || error || !Array.isArray(data) || !data.length) return false;
   weeklyRules = data;
@@ -2934,6 +2997,26 @@ async function init(){
  managerProfileForm.addEventListener("submit",saveEmployeeProfile);
  employeeSelect.addEventListener("change",selectManagedProfile);
  document.getElementById("loadEmployeeProfiles").addEventListener("click",loadEmployeeProfiles);
+ payroll = setupPayroll({
+  rpc:(name,args) => client.rpc(name,args),allowed:canAssignRoles,currentWeek:() => weeklyPeriod(weeklyToday(),0)[0],
+  period:weeklyPeriod,catalogFor:weeklyRulesFor,refreshCatalog:refreshWeeklyRules,go,formatPeriod:formatBonusPeriod,
+  openReport:(week,person) => {
+   const queue = reportQueues.weekly;
+   const filters = queue.panel.querySelector("[data-queue-filters]").elements;
+   queue.archived = false;
+   queue.documentsOnly = false;
+   queue.panel.querySelectorAll("[data-weekly-view]").forEach(button => {
+    const active = button.dataset.weeklyView === "inbox";
+    button.setAttribute("aria-pressed",String(active));
+    button.classList.toggle("secondary",!active);
+   });
+   filters.week.value = week;
+   filters.author.value = person.static || person.name;
+   filters.review.value = "";
+   loadReports(queue,true);
+   go(queue.panel.id);
+  }
+ });
  setupWeeklyRulesEditor();
  markRead.addEventListener("click",markNotificationsRead);
  deleteAllNotifications.addEventListener("click",deleteMyNotifications);
