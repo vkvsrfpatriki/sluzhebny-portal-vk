@@ -698,10 +698,12 @@ Object.entries(pages).forEach(([id,p]) => {
       <h3 class="reportSectionTitle">Выгрузка</h3>
       <button type="button" id="weeklyPdf" class="action">Скачать PDF</button>
       <button type="button" id="weeklyPng" class="action secondary">Скачать PNG</button>
+      <button type="button" id="weeklyText" class="action secondary" aria-label="Скачать текст отчёта для Discord">Скачать текст отчёта</button>
       <button type="button" class="action" data-submit-report="weekly">Отправить руководству</button>
       <p data-report-submit-status="weekly" class="muted" role="status"></p><button type="button" class="action secondary" data-my-reports="weekly">Мои отправки</button><div data-my-report-list="weekly"></div>
       <button type="button" id="weeklyReset" class="action secondary">Обнулить неделю</button>
       <p class="muted" id="weeklyExportStatus" role="status"></p>
+      <p class="muted" id="weeklyTextStatus" role="status"></p>
      </div>
     </div>
     <div class="reportPreview">
@@ -2732,6 +2734,36 @@ function validateReport(kind){
  }
  return true;
 }
+function downloadWeeklyReportText(){
+ if (!accountRole || !validateReport("weekly")) return;
+ const field = name => weeklyField(name).value.trim();
+ const start = field("start");
+ const end = field("end");
+ const date = value => value.split("-").reverse().join(".");
+ const author = [field("name"),currentProfile.position.trim() || roles[accountRole],field("rank"),field("passport")]
+  .filter(Boolean).join(", ");
+ const lines = [
+  "Я, "+author+", предоставляю отчёт о проделанной работе за неделю, в период с "+date(start)+" по "+date(end),
+  "На имя <@&1321249390026817639>",
+  ""
+ ];
+ for (const [index,action] of weeklyActions.entries()) {
+  if (!action.count || !weeklyActionAllowed(action)) continue;
+  lines.push(action.title+" ("+action.count+"):");
+  for (const {label} of reportEvidenceLinks(weeklyRows[index].querySelector("textarea").value)) lines.push(label);
+ }
+
+ const link = document.createElement("a");
+ link.href = URL.createObjectURL(new Blob([lines.join("\r\n")+"\r\n"],{type:"text/plain;charset=utf-8"}));
+ link.download = "otchet-discord-"+start+"_"+end+".txt";
+ document.body.append(link);
+ link.click();
+ link.remove();
+ setTimeout(() => URL.revokeObjectURL(link.href),1000);
+ document.getElementById("weeklyTextStatus").textContent = "Текст отчёта готов.";
+}
+document.getElementById("weeklyText").addEventListener("click",downloadWeeklyReportText);
+
 async function submitReport(button){
  const kind = button.dataset.submitReport;
  const status = document.querySelector('[data-report-submit-status="'+kind+'"]');
