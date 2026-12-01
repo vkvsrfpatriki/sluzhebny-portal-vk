@@ -120,7 +120,7 @@ main{padding:24px;max-width:1600px;width:100%;margin:auto}
 .reportExport{display:grid;gap:8px}
 .reportExport .action{width:100%;border-radius:999px}
 .reportExport .action:first-of-type{background:#255da8;border-color:#6194d8}
-#reportExportStatus:empty{display:none}
+#reportExportStatus:empty,#weeklyTextStatus:empty{display:none}
 @page{size:A4;margin:16mm 19mm}
 @media print{
  body.printingReport{background:#fff}
@@ -698,12 +698,13 @@ Object.entries(pages).forEach(([id,p]) => {
       <h3 class="reportSectionTitle">Выгрузка</h3>
       <button type="button" id="weeklyPdf" class="action">Скачать PDF</button>
       <button type="button" id="weeklyPng" class="action secondary">Скачать PNG</button>
-      <button type="button" id="weeklyText" class="action secondary" aria-label="Скачать текст отчёта для Discord">Скачать текст отчёта</button>
+      <button type="button" id="weeklyText" class="action secondary" aria-label="Скопировать текст отчёта для Discord">Скопировать текст отчёта</button>
       <button type="button" class="action" data-submit-report="weekly">Отправить руководству</button>
       <p data-report-submit-status="weekly" class="muted" role="status"></p><button type="button" class="action secondary" data-my-reports="weekly">Мои отправки</button><div data-my-report-list="weekly"></div>
       <button type="button" id="weeklyReset" class="action secondary">Обнулить неделю</button>
       <p class="muted" id="weeklyExportStatus" role="status"></p>
       <p class="muted" id="weeklyTextStatus" role="status"></p>
+      <textarea id="weeklyTextFallback" aria-label="Текст отчёта для ручного копирования" rows="6" readonly hidden></textarea>
      </div>
     </div>
     <div class="reportPreview">
@@ -1699,6 +1700,7 @@ async function showAccount(session){
  const version = ++stateVersion;
  const nextId = session?.user?.id ?? null;
  if (accountId !== nextId) {
+  clearWeeklyTextCopy();
   staffView = "leadership";
   weeklyRules = [];
   draftOwner = nextId;
@@ -2734,7 +2736,16 @@ function validateReport(kind){
  }
  return true;
 }
-function downloadWeeklyReportText(){
+const weeklyTextButton = document.getElementById("weeklyText");
+const weeklyTextStatus = document.getElementById("weeklyTextStatus");
+const weeklyTextFallback = document.getElementById("weeklyTextFallback");
+function clearWeeklyTextCopy(){
+ weeklyTextStatus.textContent = "";
+ weeklyTextFallback.value = "";
+ weeklyTextFallback.hidden = true;
+}
+async function copyWeeklyReportText(){
+ clearWeeklyTextCopy();
  if (!accountRole || !validateReport("weekly")) return;
  const field = name => weeklyField(name).value.trim();
  const start = field("start");
@@ -2753,16 +2764,24 @@ function downloadWeeklyReportText(){
   for (const {label} of reportEvidenceLinks(weeklyRows[index].querySelector("textarea").value)) lines.push(label);
  }
 
- const link = document.createElement("a");
- link.href = URL.createObjectURL(new Blob([lines.join("\r\n")+"\r\n"],{type:"text/plain;charset=utf-8"}));
- link.download = "otchet-discord-"+start+"_"+end+".txt";
- document.body.append(link);
- link.click();
- link.remove();
- setTimeout(() => URL.revokeObjectURL(link.href),1000);
- document.getElementById("weeklyTextStatus").textContent = "Текст отчёта готов.";
+ const text = lines.join("\n");
+ const owner = accountId;
+ weeklyTextButton.disabled = true;
+ try {
+  await navigator.clipboard.writeText(text);
+  if (accountId === owner) weeklyTextStatus.textContent = "Текст скопирован. Вставь его в Discord.";
+ } catch {
+  if (accountId !== owner) return;
+  weeklyTextFallback.value = text;
+  weeklyTextFallback.hidden = false;
+  weeklyTextStatus.textContent = "Выделенный текст можно скопировать вручную.";
+  weeklyTextFallback.focus();
+  weeklyTextFallback.select();
+ } finally {
+  weeklyTextButton.disabled = false;
+ }
 }
-document.getElementById("weeklyText").addEventListener("click",downloadWeeklyReportText);
+weeklyTextButton.addEventListener("click",copyWeeklyReportText);
 
 async function submitReport(button){
  const kind = button.dataset.submitReport;
