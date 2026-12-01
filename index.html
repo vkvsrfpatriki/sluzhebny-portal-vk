@@ -249,7 +249,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .weeklyDraftShortcut .reportDraftState{margin:0}
 .navLeadership:not([hidden]){display:grid;gap:6px;border-top:1px solid var(--line);margin-top:5px;padding-top:6px}
 .navLeadership .navtitle{padding:4px 8px;margin:0}
-#portalRules[hidden],#weeklyRulesForm[hidden]{display:none}
+#portalRules[hidden],#weeklyRulesForm[hidden],#weeklyAdministration button[hidden]{display:none}
 .weeklyThresholds{margin:16px 0}
 .rulesTableWrap,.weeklyTopCard{overflow:auto;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:0 12px}
 #weeklyRulesForm .fakeTable{min-width:660px}
@@ -328,11 +328,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  <a class="brand homeBrand" href="./" data-go="reports"><span class="emblem" aria-hidden="true">✦</span><h1>Военный Комиссариат</h1></a>
  <div class="topright">
   <div class="role" id="roleLabel" aria-live="polite">Сотрудник</div>
-  <div id="portalModeSwitch" class="headerMode" role="group" aria-label="Режим работы" hidden>
-   <button type="button" data-portal-mode="employee" aria-pressed="false">Сотрудник</button>
-   <button type="button" data-portal-mode="commissioner" aria-pressed="false">Комиссар</button>
-  </div>
-  <button type="button" class="user profileShortcut headerProfile" data-go="profile" aria-label="Открыть мой профиль"><span class="avatar" aria-hidden="true"><span id="headerInitials">ВК</span><img id="headerAvatar" alt="" hidden></span><b id="headerAccountName">Профиль</b></button>
+  <button type="button" class="user profileShortcut headerProfile" data-go="profile" aria-label="Открыть мой профиль" title="Мой профиль"><span class="avatar" aria-hidden="true"><span id="headerInitials">ВК</span><img id="headerAvatar" alt="" hidden></span><b id="headerAccountName">Профиль</b></button>
   <button class="headerLogout" type="button" data-portal-signout>Выйти</button>
  </div>
  </div>
@@ -776,7 +772,9 @@ Object.entries(pages).forEach(([id,p]) => {
 const portalPages = new Set(["reports","rating","profile","portalReportsQueue","portalLeadership","portalRules"]);
 function go(id) {
  const page = id === "home" ? "reports" : id;
- if (!portalPages.has(page) || (["portalReportsQueue","portalLeadership","portalRules"].includes(page) && document.getElementById("weeklyAdministration").hidden)) return;
+ if (!portalPages.has(page)) return;
+ const entry = document.querySelector('#weeklyAdministration [data-page="'+page+'"]');
+ if (entry && (entry.hidden || entry.parentElement.hidden)) return;
  const target = document.getElementById(page);
  if (!target || target.hidden || !target.classList.contains("page")) return;
  document.querySelectorAll("main .page.active").forEach(panel => panel.classList.remove("active"));
@@ -1283,7 +1281,16 @@ const pending = document.getElementById("portalPending");
 const leadership = document.getElementById("portalLeadership");
 const assignments = document.getElementById("portalAssignments");
 const accountControls = document.getElementById("portalAccountControls");
-const roles = {trainee:"Стажёр", employee:"Сотрудник ВК", deputy:"ЗВК", commissioner:"Комиссар"};
+const roles = {
+ employee:"Сотрудник ВК",
+ senior_staff:"Старший состав",
+ deputy:"ЗВК",
+ commissioner:"Комиссар",
+ deputy_chief_of_staff:"Заместитель начальника штаба",
+ chief_of_staff:"Начальник штаба"
+};
+const roleOrder = Object.keys(roles);
+const roleLevel = (role) => roleOrder.indexOf(role);
 const redirectTo = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/registration-preview/";
 const portalHome = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/";
 const isCallbackPage = location.pathname.startsWith(new URL(redirectTo).pathname);
@@ -1291,8 +1298,7 @@ let client;
 let stateVersion = 0;
 let accountRole = null;
 let accountId = null;
-let commissionerMode = true;
-const modeSwitch = document.getElementById("portalModeSwitch");
+let firstChiefSetup = false;
 const reportQueuePanels = {
  weekly: document.getElementById("portalReportsQueue"),
  promotion: document.getElementById("portalPromotionQueue")
@@ -1308,27 +1314,27 @@ const reportQueues = Object.fromEntries(Object.entries(reportQueuePanels).map(([
 }]));
 
 function canAssignRoles(){
- return accountRole === "deputy" || (accountRole === "commissioner" && commissionerMode);
+ return accountRole === "chief_of_staff" || accountRole === "deputy_chief_of_staff";
 }
-
+function canOpenRoleDirectory(){
+ return canAssignRoles() || firstChiefSetup;
+}
 function updatePortalMode(){
- const commissioner = accountRole === "commissioner";
- modeSwitch.hidden = !commissioner;
  const leadershipMode = canAssignRoles();
- document.getElementById("weeklyAdministration").hidden = !leadershipMode;
- document.getElementById("manageEmployeeProfiles").hidden = !canAssignRoles();
- document.getElementById("roleLabel").hidden = commissioner;
- modeSwitch.querySelectorAll("[data-portal-mode]").forEach((button) => {
-  button.setAttribute("aria-pressed", String(commissioner && (button.dataset.portalMode === "commissioner") === commissionerMode));
- });
- document.getElementById("roleLabel").textContent = commissioner
-  ? (commissionerMode ? "● Режим комиссара" : "● Режим сотрудника")
-  : roles[accountRole] || "";
+ document.getElementById("weeklyAdministration").hidden = !canOpenRoleDirectory();
+ document.getElementById("portalOpenReports").hidden = !leadershipMode;
+ document.getElementById("portalOpenRules").hidden = !leadershipMode;
+ document.getElementById("manageEmployeeProfiles").hidden = !leadershipMode;
+ document.getElementById("roleLabel").textContent = roles[accountRole] || "";
  if (!leadershipMode) {
-  if (Object.values(reportQueuePanels).some((panel) => panel.classList.contains("active")) || leadership.classList.contains("active") || document.getElementById("portalRules").classList.contains("active")) go("home");
+  if (Object.values(reportQueuePanels).some(panel => panel.classList.contains("active")) ||
+      document.getElementById("portalRules").classList.contains("active")) go("reports");
   Object.values(reportQueues).forEach(closeReportsQueue);
-  leadership.hidden = true;
   document.getElementById("portalRules").hidden = true;
+ }
+ if (!canOpenRoleDirectory()) {
+  if (leadership.classList.contains("active")) go("reports");
+  leadership.hidden = true;
   assignments.replaceChildren();
  }
 }
@@ -1478,7 +1484,7 @@ async function loadStaffLeadership(){
   target.textContent = "Не удалось загрузить состав руководства.";
   return;
  }
- for (const role of ["commissioner","deputy"]) {
+ for (const role of ["chief_of_staff","deputy_chief_of_staff"]) {
   const names = data.filter((person) => person.staff_role === role).map((person) => person.display_name);
   for (const name of names.length ? names : ["Не назначен"]) {
    const card = document.createElement("article");
@@ -1649,7 +1655,6 @@ async function showAccount(session){
   restoreReportDraft("promotion");
   document.querySelectorAll("[data-my-report-list]").forEach(clearMyReportList);
   closeWeeklySubmittedView();
-  commissionerMode = true;
   selfProfileForm.reset();
   selfProfileForm.querySelector("fieldset").disabled = true;
   selfProfileForm.querySelector(".profileStatus").textContent = "";
@@ -1661,6 +1666,7 @@ async function showAccount(session){
  }
  accountId = nextId;
  accountRole = null;
+ firstChiefSetup = false;
  clearNotifications();
  loadWeeklyTop();
  loadHomeWeeklySummary();
@@ -1682,8 +1688,10 @@ async function showAccount(session){
   }
   return;
  }
- const {data, error} = await client.from("portal_accounts").select("role,game_name,game_rank,game_static,game_position")
-  .eq("user_id",session.user.id).single();
+ const [{data,error},setup] = await Promise.all([
+  client.from("portal_accounts").select("role,game_name,game_rank,game_static,game_position").eq("user_id",session.user.id).single(),
+  client.rpc("portal_can_set_first_chief")
+ ]);
  if (version !== stateVersion) return;
  if (error) {
   authLoading.hidden = true;
@@ -1702,6 +1710,7 @@ async function showAccount(session){
  shell.hidden = false;
  gate.hidden = true;
  accountRole = data.role;
+ firstChiefSetup = setup.data === true && !setup.error;
  syncAccountProfile(data);
  refreshWeeklyRules();
  loadHomeWeeklySummary();
@@ -1743,13 +1752,13 @@ const roleSearch = document.getElementById("portalRoleSearch");
 const roleStatus = document.getElementById("portalRoleStatus");
 
 async function showAssignments(){
- if (!canAssignRoles()) return;
+ if (!canOpenRoleDirectory()) return;
  const version = stateVersion;
  leadership.hidden = false;
  assignments.replaceChildren();
  roleStatus.textContent = "Загрузка…";
  const {data,error} = await client.rpc("portal_role_directory");
- if (version !== stateVersion || !canAssignRoles() || leadership.hidden) return;
+ if (version !== stateVersion || !canOpenRoleDirectory() || leadership.hidden) return;
  if (error) {
   roleStatus.textContent = "Не удалось загрузить пользователей.";
   return;
@@ -1772,31 +1781,41 @@ async function showAssignments(){
   profile.textContent = [account.game_name,account.game_static].filter(Boolean).join(" / ") || "—";
   const cell = row.insertCell();
   cell.textContent = roles[account.staff_role] || "Ожидает назначения";
-  const canEdit = account.user_id !== accountId && account.staff_role !== "commissioner" && (accountRole === "commissioner" || account.staff_role !== "deputy");
-  if (canEdit) {
+  const setup = firstChiefSetup;
+  const canEdit = canAssignRoles() && account.user_id !== accountId &&
+   roleLevel(account.staff_role) < roleLevel(accountRole);
+  if (canEdit || setup) {
    const controls = document.createElement("div");
    controls.className = "roleAssignment";
    const select = document.createElement("select");
    select.setAttribute("aria-label","Роль для "+account.discord_name);
    select.append(new Option("Выбери роль",""));
-   const available = accountRole === "commissioner" ? ["trainee","employee","deputy"] : ["trainee","employee"];
+   const available = setup ? ["chief_of_staff"] : roleOrder.slice(0,roleLevel(accountRole));
    for (const key of available) select.append(new Option(roles[key],key));
    const button = document.createElement("button");
    button.type = "button";
    button.className = "action secondary";
-   select.value = account.staff_role || "";
-   button.textContent = account.staff_role ? "Сохранить" : "Выдать";
+   select.value = setup ? "" : account.staff_role || "";
+   button.textContent = setup || !account.staff_role ? "Выдать" : "Сохранить";
    button.disabled = true;
    select.addEventListener("change", () => { button.disabled = !select.value || select.value === account.staff_role; });
    button.addEventListener("click", async () => {
-    if (version !== stateVersion || !canAssignRoles() || !available.includes(select.value)) return;
+    if (version !== stateVersion || !canOpenRoleDirectory() || !available.includes(select.value)) return;
     if (!window.confirm("Назначить роль «"+roles[select.value]+"» пользователю "+account.discord_name+"?")) return;
     select.disabled = button.disabled = true;
     const {error} = await client.rpc("portal_assign_role",{target_user:account.user_id,target_role:select.value});
-    if (version !== stateVersion || !canAssignRoles()) return;
+    if (version !== stateVersion || !canOpenRoleDirectory()) return;
     if (error) {
      roleStatus.textContent = "Не удалось сохранить роль. Обнови список и попробуй снова.";
      select.disabled = button.disabled = false;
+     return;
+    }
+    if (setup) {
+     const {data} = await client.auth.getSession();
+     if (version !== stateVersion) return;
+     await showAccount(data.session);
+     go("reports");
+     document.getElementById("portalSessionStatus").textContent = "Первый начальник штаба назначен.";
      return;
     }
     loadStaffLeadership();
@@ -1807,7 +1826,7 @@ async function showAssignments(){
   }
   const rankCell = row.insertCell();
   rankCell.textContent = account.game_rank || "Не указано";
-  if (account.staff_role && (canEdit || account.user_id === accountId)) {
+  if (canAssignRoles() && account.staff_role && (canEdit || account.user_id === accountId)) {
    const controls = document.createElement("div");
    controls.className = "roleAssignment";
    const select = document.createElement("select");
@@ -1850,7 +1869,9 @@ async function showAssignments(){
   const query = roleSearch.value.trim().toLocaleLowerCase("ru");
   const pendingOnly = document.getElementById("pendingRolesOnly").checked;
   rows.forEach(({row,search,pending}) => {row.hidden = !search.includes(query) || (pendingOnly && !pending);});
-  roleStatus.textContent = rows.some(({row}) => !row.hidden) ? "" : "Пользователи не найдены.";
+  roleStatus.textContent = rows.some(({row}) => !row.hidden)
+   ? firstChiefSetup ? "Выбери один аккаунт и выдай роль начальника штаба." : ""
+   : "Пользователи не найдены.";
  }
  assignments.replaceChildren(table);
  roleSearch.oninput = filter;
@@ -2274,7 +2295,7 @@ async function loadWeeklyRoster(queue,version,filter){
     const directory = await client.rpc("portal_role_directory");
     if (version !== queue.version || !canAssignRoles()) return;
     if (directory.error) throw directory.error;
-    const eligible = new Set(directory.data.filter((person) => ["trainee","employee","deputy"].includes(person.staff_role)).map((person) => person.user_id));
+    const eligible = new Set(directory.data.filter((person) => ["employee","senior_staff","deputy","commissioner"].includes(person.staff_role)).map((person) => person.user_id));
     const recipients = missing.filter((person) => eligible.has(person.employee_id));
     if (!recipients.length) {queue.status.textContent = "Нет сотрудников для напоминания.";return;}
     if (!window.confirm("Отправить напоминание за "+formatBonusPeriod(start,end)+"?\n\n"+recipients.map((person) => person.employee_name+(person.employee_static ? " · "+person.employee_static : "")).join("\n"))) return;
@@ -2865,17 +2886,8 @@ async function init(){
   if (error) message.textContent = "Не удалось открыть вход через Discord.";
  });
  document.querySelectorAll("[data-portal-signout]").forEach((button) => button.addEventListener("click", signOut));
- modeSwitch.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-portal-mode]");
-  if (!button || accountRole !== "commissioner") return;
-  const selected = button.dataset.portalMode === "commissioner";
-  if (selected === commissionerMode) return;
-  commissionerMode = selected;
-  stateVersion++;
-  updatePortalMode();
- });
  document.getElementById("portalOpenLeadership").addEventListener("click", () => {
-  if (!canAssignRoles()) return;
+  if (!canOpenRoleDirectory()) return;
   showAssignments();
   go("portalLeadership");
  });
