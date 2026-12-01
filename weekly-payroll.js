@@ -283,7 +283,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   workspace.replaceChildren();
   status.textContent = 'Загрузка ведомости…';
   try {
-   const [data] = await Promise.all([call('portal_payroll_week',{selected_week:week}),refreshCatalog()]);
+   const [data] = await Promise.all([call('portal_payroll_overview',{selected_week:week}),refreshCatalog()]);
    if (!allowed() || version !== epoch) return;
    render(week,data);
    status.textContent = formatPeriod(...period(week,0));
@@ -296,7 +296,8 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const cfg = settingsFor(data.rules?.settings,catalog);
   const weekData = data.week;
   const settings = {fund:weekData?.fund || 0,adjustments:{...weekData?.adjustments}};
-  const deadline = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(deadlineFor(week,cfg));
+  const deadlineTimestamp = deadlineFor(week,cfg);
+  const deadline = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(deadlineTimestamp);
   const form = node('form',null,'payrollForm');
   const fund = numberInput(settings.fund);
   const note = node('textarea');
@@ -318,7 +319,25 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   search.placeholder = 'Имя или статик';
   const groups = node('div',null,'row');
   const allActions = checkbox('Показать все действия',false);
-  groups.append(labeled('Статус',filter),labeled('Поиск',search),allActions.label);
+  const recipients = node('select');
+  const recipientFor = person => data.recipients?.[person.reportId] || '—';
+  recipients.add(new Option('Все адресаты',''));
+  for (const recipient of new Set(data.people.filter(person => person.reportId).map(recipientFor))) recipients.add(new Option(recipient,recipient));
+  const balance = node('p',null,'muted');
+  const transfer = button('Перенести остаток в бюджет штаба',async () => {
+   if (!allowed() || dirty) return;
+   const remainder = Math.max(0,calculation.remaining);
+   if (!window.confirm('Записать в бюджет штаба остаток '+format(remainder)+' за эту неделю?')) return;
+   await update(transfer,async () => {
+    try {
+     await call('portal_transfer_payroll_remainder',{selected_week:week,expected_stamp:data.stamp,
+      expected_transfer:data.transfer ?? null,remainder});
+     await view(week);
+    } catch (error) {if (form.isConnected) notice.textContent = reportError(error);}
+   });
+  });
+  const pendingInTime = data.people.some(person => person.status === 'pending' && Date.parse(person.submitted) <= deadlineTimestamp);
+  groups.append(labeled('Статус',filter),labeled('Адресат',recipients),labeled('Поиск',search),allActions.label);
   let calculation;
   const readFund = () => fund.validity.valid ? fund.valueAsNumber : 0;
   const draw = () => {
@@ -327,26 +346,36 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    const query = search.value.trim().toLocaleLowerCase('ru');
    const rows = calculation.rows.filter(row => {
     const state = row.late ? 'late' : row.person.status || 'missing';
-    return (!filter.value || state === filter.value) && [row.person.name,row.person.static].some(value => value?.toLocaleLowerCase('ru').includes(query));
+    return (!filter.value || state === filter.value) && (!recipients.value || recipientFor(row.person) === recipients.value) &&
+     [row.person.name,row.person.static].some(value => value?.toLocaleLowerCase('ru').includes(query));
    });
    const used = new Map();
    for (const row of calculation.rows) for (const [id,count] of row.counts) if (count) used.set(id,id.startsWith('legacy:') ? id.slice(7) : id);
    const actions = catalog.actions.filter(action => allActions.input.checked || used.has(String(action.id)));
    const knownIds = new Set(catalog.actions.map(action => String(action.id)));
    const columns = [...actions,...[...used].filter(([id]) => !knownIds.has(id)).map(([id,title]) => ({id,title}))];
-   const roster = table(['Сотрудник','Статус','Роль','Баллы','План','Оклад','За действия','Вычет','Доля фонда','Награда','Премия СС','Из бюджета','Итого',...columns.map(col => col.title)]);
+   const roster = table(['Сотрудник','Статус','Роль','Кому','Баллы','План','Оклад','За действия','Вычет','Доля фонда','Награда','Премия СС','Из бюджета','Итого',...columns.map(col => col.title)]);
    for (const row of rows) {
     const p = row.person;
     const label = p.name + (p.static ? ' · '+p.static : '');
     const name = button(label,() => edit(row));
     name.classList.add('payrollName');
     const plan = row.eligible ? {normal:'Норма',min:'Минимум',zero:'Не выполнен'}[row.level]+' · '+row.actions : '—';
-    rowOf(roster.body,[name,statuses[row.late ? 'late' : p.status || 'missing'],positions[row.role] || '—',row.points,plan,
+    rowOf(roster.body,[name,statuses[row.late ? 'late' : p.status || 'missing'],positions[row.role] || '—',recipientFor(p),row.points,plan,
      ...[row.fixed,row.actionPay,row.deduction,row.add,row.award,row.senior,row.budget,row.total].map(format),
      ...columns.map(col => row.counts.get(String(col.id)) || '—')]);
    }
    output.replaceChildren(rows.length ? roster.wrap : node('p','Сотрудники не найдены.'));
    summary.textContent = 'Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
+   const remainder = Math.max(0,calculation.remaining);
+   const transferable = !!weekData && Date.now() > deadlineTimestamp && !pendingInTime;
+   transfer.hidden = !transferable || (data.transfer ?? 0) === remainder;
+   transfer.disabled = dirty;
+   transfer.textContent = data.transfer == null ? 'Перенести остаток в бюджет штаба' : 'Обновить перенос остатка';
+   balance.textContent = 'Баланс бюджета штаба: '+format(data.balance ?? 0);
+   if (data.transfer != null) balance.textContent += ' · Перенесено за эту неделю: '+format(data.transfer);
+   if (data.transfer != null && data.transfer !== remainder) balance.textContent += ' · Ведомость изменилась после переноса';
+   if (pendingInTime) balance.textContent += ' · Остаток можно перенести после проверки отчётов, сданных в срок';
    if (calculation.remaining < 0) summary.textContent += ' · Средств на базовые выплаты не хватает';
   };
   function edit(row) {
@@ -391,7 +420,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     download(lines.join('\n'),'vedomost-'+week+'.txt','text/plain;charset=utf-8');
    }));
   form.append(node('p','Срок сдачи: '+deadline+' МСК','muted'),labeled('Общий фонд',fund),labeled('Примечание к ведомости',note),controls,notice,
-   summary,groups,editor,output);
+   summary,balance,transfer,groups,editor,output);
   if (data.archive.length) {
    const archive = node('details');
    archive.append(node('summary','Удалённые отчёты · '+data.archive.length));
@@ -418,9 +447,10 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    });
   });
   fund.addEventListener('input',() => {dirty=true;draw();});
-  note.addEventListener('input',() => {dirty=true;});
+  note.addEventListener('input',() => {dirty=true;transfer.disabled=true;});
   search.addEventListener('input',draw);
   filter.addEventListener('change',draw);
+  recipients.addEventListener('change',draw);
   allActions.input.addEventListener('change',draw);
   draw();
   workspace.replaceChildren(form);
