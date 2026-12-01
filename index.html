@@ -242,7 +242,13 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .portalDisclaimer p{max-width:94ch;margin:0 auto}
 @media print{body{display:block;min-height:0}.portalDisclaimer{display:none!important}}
 .weeklyDeadlineCountdown{font-size:clamp(17px,2vw,23px);font-weight:750;line-height:1.3;color:var(--gold);font-variant-numeric:tabular-nums}
-#weeklyDeadlineDate{margin:6px 0 12px}
+.weeklyOverview{display:grid;gap:12px;margin-bottom:16px}
+.weeklyOverviewStats{display:flex;gap:8px;flex-wrap:wrap}
+.weeklyOverviewStats .stat{flex:1}
+.weeklyDraftShortcut:has(button[hidden]),#weeklyAdministration[hidden]{display:none}
+.weeklyDraftShortcut .reportDraftState{margin:0}
+#weeklyAdministration h3{margin:0 0 8px}
+@media print{body.printingWeekly .weeklyOverview{display:none!important}}
 .bonusWeek{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
 .bonusMetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
 .bonusMetrics .metric{min-width:0;overflow-wrap:anywhere}
@@ -294,7 +300,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <div class="shell" hidden>
 <header class="top portalTop">
  <div class="portalTopInner">
- <a class="brand homeBrand" href="./" data-go="home"><span class="emblem" aria-hidden="true">✦</span><h1>Военный Комиссариат</h1></a>
+ <a class="brand homeBrand" href="./" data-go="reports"><span class="emblem" aria-hidden="true">✦</span><h1>Военный Комиссариат</h1></a>
  <div class="topright">
   <div class="role" id="roleLabel" aria-live="polite">Сотрудник</div>
   <div id="portalModeSwitch" class="headerMode" role="group" aria-label="Режим работы" hidden>
@@ -308,24 +314,15 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 </header>
 <div class="layout">
 <aside><div class="navtitle">Навигация</div><nav class="nav" id="nav">
-<button type="button" class="active" data-page="home"><span class="ico">⌂</span>Главная</button>
-<button type="button" data-page="promotion"><span class="ico">✦</span>Повышение</button>
-<button type="button" data-page="reports"><span class="ico">▤</span>Отчёты</button>
-<button type="button" data-page="training"><span class="ico">▱</span>Обучение</button>
-<button type="button" data-page="staff"><span class="ico">♟</span>Руководящий состав</button>
-<button type="button" id="bonusNav" data-page="bonuses" hidden><span class="ico" aria-hidden="true">₽</span>Премии</button>
-<button type="button" data-page="rating"><span class="ico">★</span>Топ сотрудников недели</button>
-<button type="button" data-page="notifications"><span class="ico">♢</span>Уведомления <span id="unreadNotificationCount" hidden></span></button>
-<button id="portalOpenReports" type="button" data-page="portalReportsQueue" hidden><span class="ico" aria-hidden="true">▤</span>Входящие отчёты</button>
-<button id="portalOpenPromotion" type="button" data-page="portalPromotionQueue" hidden><span class="ico" aria-hidden="true">✦</span>Рапорты на повышение</button>
-<button id="portalOpenLeadership" type="button" data-page="portalLeadership" hidden><span class="ico" aria-hidden="true">♟</span>Назначение ролей</button>
+<button type="button" class="active" data-page="reports" aria-current="page"><span class="ico">▤</span>Отчёты за неделю</button>
+<button type="button" data-page="rating"><span class="ico">★</span>Топ сотрудников</button>
 </nav></aside>
 <main>
 <div class="row portalSession">
  <span id="portalSessionStatus" role="status"></span>
 </div>
 <section id="portalReportsQueue" class="page panel portalReportQueue" hidden>
- <div class="row"><h2>Входящие отчёты</h2><button data-close-queue class="action secondary" type="button">Закрыть</button></div>
+ <div class="row"><h2>Проверка еженедельных отчётов</h2><button data-close-queue class="action secondary" type="button">К отчётам за неделю</button></div>
  <div class="row" role="group" aria-label="Еженедельные отчёты">
   <button type="button" class="action" data-weekly-view="inbox" aria-pressed="true">Сдача за неделю</button>
   <button type="button" class="action secondary" data-weekly-view="documents" aria-pressed="false">Все входящие</button>
@@ -356,33 +353,10 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  <button data-more-reports class="action secondary" type="button" hidden>Показать ещё</button>
 </section>
 <section id="portalLeadership" class="page panel" hidden>
- <div class="row"><h2>Пользователи и роли</h2><button id="portalCloseLeadership" class="action secondary" type="button">Закрыть</button></div>
+ <div class="row"><h2>Пользователи и роли</h2><button id="portalCloseLeadership" class="action secondary" type="button">К отчётам за неделю</button></div>
  <label class="roleSearch">Поиск пользователей <input id="portalRoleSearch" type="search" placeholder="Discord ID, ник, игровое имя, статик"></label>
  <label><input id="pendingRolesOnly" type="checkbox"> Только ожидающие назначения</label><p id="portalRoleStatus" role="status"></p><div id="portalAssignments"></div>
 </section>
-<section class="page active" id="home">
-<div class="hero"><div><div class="tag">Служебная система · ВК</div><h2>Добро пожаловать<br>на служебный портал</h2><p>Дисциплина. Порядок. Служба.</p></div><div class="heroStats"><button type="button" class="stat homeWeeklyButton" id="homeWeeklyButton" disabled><span>Отчёт за неделю</span><b id="homeWeeklyStatus" aria-live="polite">—</b></button><div class="stat"><span>Баллы за неделю</span><b id="homeWeeklyPoints" aria-live="polite">—</b></div></div></div>
-<div class="sectionhead"><div><h3>Быстрые переходы</h3><p>Выберите нужный раздел портала</p></div></div>
-<div class="content"><div class="tiles">
-<div class="tile" data-go="profile"><img loading="lazy" decoding="async" src="staff.jpg" alt="Личный профиль"><div class="tilelabel"><span><i>◉</i>Мой профиль</span>↗</div></div>
-<div class="tile" data-go="reports"><img loading="lazy" decoding="async" src="reports.jpg" alt="Заполнение служебного отчёта"><div class="tilelabel"><span><i>▤</i>Еженедельный отчёт</span>↗</div></div>
-<div class="tile" data-go="promotion"><img loading="lazy" decoding="async" src="promotion.jpg" alt="Повышение в звании"><div class="tilelabel"><span><i>✦</i>Рапорт на повышение</span>↗</div></div>
-<div class="tile" data-go="rating"><img loading="lazy" decoding="async" src="rating.jpg" alt="Командная подготовка военнослужащих"><div class="tilelabel"><span><i>★</i>Топ сотрудников</span>↗</div></div>
-<div class="tile" data-go="staff"><img loading="lazy" decoding="async" src="staff.jpg" alt="Военнослужащие на построении"><div class="tilelabel"><span><i>♟</i>Руководящий состав</span>↗</div></div>
-<div class="tile" data-go="notifications"><img loading="lazy" decoding="async" src="notifications.jpg" alt="Служебные уведомления"><div class="tilelabel"><span><i>♢</i>Уведомления</span>↗</div></div>
-<div class="tile" data-go="training"><img loading="lazy" decoding="async" src="training.jpg" alt="Занятие в учебном классе"><div class="tilelabel"><span><i>▱</i>Обучение</span>↗</div></div>
-</div><div class="rightcol">
-<div class="widget"><h4>★ Ваш профиль</h4><div class="profileRole" id="homeProfileRole">—</div><p class="muted" id="homeProfileName">—</p><p class="muted">Статик: <span id="homeProfileStatic">—</span></p></div>
-<div class="widget"><h4>♢ Последние уведомления</h4><div id="homeNotifications" aria-live="polite"></div><button type="button" class="action secondary" data-go="notifications">Все уведомления</button></div>
-<div class="widget">
- <h4>Срок сдачи еженедельного отчёта</h4>
- <div id="weeklyDeadlineCountdown" class="weeklyDeadlineCountdown" role="timer">—</div>
- <p id="weeklyDeadlineDate" class="muted"></p>
- <button type="button" class="action secondary" data-go="reports">Открыть отчёт</button>
- <button type="button" class="action secondary" id="continueWeeklyDraft" hidden>Продолжить черновик</button>
- <p class="reportDraftState" id="homeWeeklyDraftState" hidden></p>
-</div>
-</div></div></section>
 <div id="otherPages"></div>
 </main></div></div>
 <footer class="footer portalDisclaimer"><p>Настоящий сайт является неофициальным фанатским ресурсом игрового проекта RMRP и создан исключительно в развлекательных целях для ролевой игры. Сайт не имеет отношения к Военному Комиссариату Министерства обороны Российской Федерации и иным государственным органам Российской Федерации и не является официальным источником информации. Все названия, звания, документы и события вымышлены в рамках игры; возможные совпадения случайны.</p></footer>
@@ -401,7 +375,7 @@ const pages = {
 
 const staffTopMarkup = `
  <section class="panel staffSection">
-  <h3>Топ сотрудников</h3>
+  <h2>Топ сотрудников</h2>
   <label>Период <select id="weeklyTopPeriod"><option value="0">Текущая неделя</option><option value="-1">Прошлая неделя</option></select></label> <label>Или выбери дату недели <input id="weeklyTopDate" type="date"></label>
   <p id="weeklyTopStatus" class="muted" role="status"></p>
   <div id="weeklyTopTable"></div>
@@ -454,7 +428,7 @@ const profileMarkup = `
 const host = document.getElementById("otherPages");
 Object.entries(pages).forEach(([id,p]) => {
  const section = document.createElement("section");
- section.className = "page";
+ section.className = id === "reports" ? "page active" : "page";
  section.id = id;
  section.innerHTML = `
   <div class="pagehero">
@@ -595,6 +569,21 @@ Object.entries(pages).forEach(([id,p]) => {
    <p class="muted" style="margin-top:12px">После отправки рапорт появится во входящих отчётах руководства.</p>`;
  } else if (id === "reports") {
   section.innerHTML = `
+   <div class="weeklyOverview">
+    <div class="weeklyOverviewStats">
+     <button type="button" class="stat homeWeeklyButton" id="homeWeeklyButton" disabled><span>Отчёт за неделю</span><b id="homeWeeklyStatus" aria-live="polite">—</b></button>
+     <div class="stat"><span>Баллы за неделю</span><b id="homeWeeklyPoints" aria-live="polite">—</b></div>
+     <div class="stat"><span id="weeklyDeadlineDate">Срок сдачи</span><b id="weeklyDeadlineCountdown" class="weeklyDeadlineCountdown" role="timer">—</b></div>
+    </div>
+    <div class="row weeklyDraftShortcut"><button type="button" class="action secondary" id="continueWeeklyDraft" hidden>Продолжить черновик</button><p class="reportDraftState" id="homeWeeklyDraftState" hidden></p></div>
+    <div class="panel" id="weeklyAdministration" hidden>
+     <h3>Для руководства</h3>
+     <div class="row">
+      <button id="portalOpenReports" type="button" class="action">Проверить отчёты</button>
+      <button id="portalOpenLeadership" type="button" class="action secondary">Выдать роли</button>
+     </div>
+    </div>
+   </div>
    <div class="reportWorkspace weeklyWorkspace">
     <h2 class="reportHeading">Еженедельный отчёт</h2>
     <div class="reportEditor">
@@ -739,13 +728,19 @@ Object.entries(pages).forEach(([id,p]) => {
  }
  host.appendChild(section);
 });
+const portalPages = new Set(["reports","rating","profile","portalReportsQueue","portalLeadership"]);
 function go(id) {
- const target = document.getElementById(id);
- if (!target || !target.classList.contains("page")) return;
- document.querySelectorAll("main .page").forEach(page => page.classList.remove("active"));
+ const page = id === "home" ? "reports" : id;
+ if (!portalPages.has(page)) return;
+ const target = document.getElementById(page);
+ if (!target || target.hidden || !target.classList.contains("page")) return;
+ document.querySelectorAll("main .page.active").forEach(panel => panel.classList.remove("active"));
  target.classList.add("active");
  document.querySelectorAll("#nav button").forEach(button => {
-  button.classList.toggle("active", button.dataset.page === id);
+  const active = button.dataset.page === (page === "rating" ? "rating" : "reports");
+  button.classList.toggle("active",active);
+  if (active) button.setAttribute("aria-current","page");
+  else button.removeAttribute("aria-current");
  });
  window.scrollTo({top:0, behavior:"smooth"});
 }
@@ -1256,12 +1251,7 @@ function updatePortalMode(){
  const commissioner = accountRole === "commissioner";
  modeSwitch.hidden = !commissioner;
  const leadershipMode = canAssignRoles();
- document.getElementById("bonusNav").hidden = !leadershipMode;
- if (!leadershipMode) {
-  if (document.getElementById("bonuses").classList.contains("active")) go("home");
-  bonusForm.reset();
-  setBonusWeek(-1);
- }
+ document.getElementById("weeklyAdministration").hidden = !leadershipMode;
  document.getElementById("manageEmployeeProfiles").hidden = !canAssignRoles();
  document.getElementById("roleLabel").hidden = commissioner;
  modeSwitch.querySelectorAll("[data-portal-mode]").forEach((button) => {
@@ -1270,10 +1260,7 @@ function updatePortalMode(){
  document.getElementById("roleLabel").textContent = commissioner
   ? (commissionerMode ? "● Режим комиссара" : "● Режим сотрудника")
   : roles[accountRole] || "";
- document.getElementById("portalOpenLeadership").hidden = !canAssignRoles();
- document.getElementById("portalOpenReports").hidden = !canAssignRoles();
- document.getElementById("portalOpenPromotion").hidden = !canAssignRoles();
- if (!canAssignRoles()) {
+ if (!leadershipMode) {
   if (Object.values(reportQueuePanels).some((panel) => panel.classList.contains("active")) || leadership.classList.contains("active")) go("home");
   Object.values(reportQueues).forEach(closeReportsQueue);
   leadership.hidden = true;
@@ -1318,9 +1305,6 @@ function syncAccountProfile(data){
  for (const [field,key] of [["name","name"],["currentRank","rank"],["passport","passport"]]) {
   document.querySelector('[data-report-field="'+field+'"]').value = currentProfile[key];
  }
- document.getElementById("homeProfileRole").textContent = roles[accountRole] || "—";
- document.getElementById("homeProfileName").textContent = currentProfile.name.trim() || "Имя и фамилия не указаны";
- document.getElementById("homeProfileStatic").textContent = currentProfile.passport.trim() || "—";
  syncWeeklyProfile();
  syncPromotionRankOptions();
  refreshReport();
@@ -1453,9 +1437,7 @@ const notificationLabels = {
  rejected:"Твой отчёт отклонён",
  weekly_reminder:"Напоминание: сдай еженедельный отчёт"
 };
-const notificationBadge = document.getElementById("unreadNotificationCount");
 const notificationList = document.getElementById("portalNotificationList");
-const homeNotifications = document.getElementById("homeNotifications");
 const markRead = document.getElementById("markNotificationsRead");
 const deleteAllNotifications = document.getElementById("deleteAllNotifications");
 let notificationDeletion = null;
@@ -1511,12 +1493,9 @@ function clearNotifications(){
  notificationDeletion = null;
  notificationOpenVersion++;
  notificationList.replaceChildren();
- homeNotifications.replaceChildren();
  notificationStatus.textContent = "";
  markRead.disabled = true;
  deleteAllNotifications.disabled = true;
- notificationBadge.hidden = true;
- notificationBadge.textContent = "";
 }
 async function loadNotifications(){
  const user = accountId;
@@ -1544,10 +1523,7 @@ async function loadNotifications(){
  }
  notificationStatus.textContent = "";
  renderNotifications(notificationList,data,authors);
- renderNotifications(homeNotifications,data.slice(0,3),authors);
  const unread = data.filter((item) => !item.read_at).length;
- notificationBadge.hidden = unread === 0;
- notificationBadge.textContent = String(unread);
  markRead.disabled = unread === 0;
  deleteAllNotifications.disabled = data.length === 0;
 }
@@ -1568,7 +1544,6 @@ async function deleteMyNotifications(){
   if (error) throw error;
   clearNotifications();
   renderNotifications(notificationList,[]);
-  renderNotifications(homeNotifications,[]);
   await loadNotifications();
  } catch {
   if (notificationDeletion !== request || accountId !== user) return;
@@ -1662,7 +1637,6 @@ async function showAccount(session){
  gate.hidden = true;
  accountRole = data.role;
  syncAccountProfile(data);
- loadNotifications();
  loadHomeWeeklySummary();
  if (document.getElementById("rating").classList.contains("active")) loadWeeklyTop();
  if (document.getElementById("staff").classList.contains("active")) loadStaffLeadership();
@@ -2679,13 +2653,18 @@ async function init(){
   stateVersion++;
   updatePortalMode();
  });
- document.getElementById("portalOpenLeadership").addEventListener("click", showAssignments);
+ document.getElementById("portalOpenLeadership").addEventListener("click", () => {
+  if (!canAssignRoles()) return;
+  showAssignments();
+  go("portalLeadership");
+ });
  document.getElementById("portalCloseLeadership").addEventListener("click", () => { leadership.hidden = true; go("home"); });
- for (const [kind,buttonId] of [["weekly","portalOpenReports"],["promotion","portalOpenPromotion"]]) {
-  const queue = reportQueues[kind];
-  document.getElementById(buttonId).addEventListener("click", () => {
-   Object.values(reportQueues).filter((other) => other !== queue).forEach(closeReportsQueue);
+ {
+  const queue = reportQueues.weekly;
+  document.getElementById("portalOpenReports").addEventListener("click", () => {
+   if (!canAssignRoles()) return;
    loadReports(queue,true);
+   go(queue.panel.id);
   });
   queue.panel.querySelector("[data-close-queue]").addEventListener("click", () => { closeReportsQueue(queue); go("home"); });
   queue.more.addEventListener("click", () => loadReports(queue,false));
@@ -2704,14 +2683,8 @@ async function init(){
  document.getElementById("loadEmployeeProfiles").addEventListener("click",loadEmployeeProfiles);
  markRead.addEventListener("click",markNotificationsRead);
  deleteAllNotifications.addEventListener("click",deleteMyNotifications);
- const openNotifications = (event) => {
-  if (event.target.closest('[data-page="notifications"],[data-go="notifications"]')) loadNotifications();
- };
- document.addEventListener("click",openNotifications);
- document.addEventListener("visibilitychange",() => { if (!document.hidden) loadNotifications(); });
  window.setInterval(() => {
   if (document.hidden) return;
-  loadNotifications();
   const weekly = reportQueues.weekly;
   if (!weekly.panel.hidden && weekly.panel.classList.contains("active") && weekly.weekStart !== weeklyPeriod(weeklyToday(),0)[0]) {
    loadReports(weekly,true);
@@ -2754,10 +2727,11 @@ async function init(){
   loadMyReports("weekly",id);
  });
  document.addEventListener("click",(event) => {
-  if (event.target.closest('[data-page="reports"],[data-go="reports"]')) closeWeeklySubmittedView();
-  if (event.target.closest('[data-page="home"],[data-go="home"]')) loadHomeWeeklySummary();
+  if (event.target.closest('[data-page="reports"],[data-go="reports"]')) {
+   closeWeeklySubmittedView();
+   loadHomeWeeklySummary();
+  }
   if (event.target.closest('[data-page="rating"],[data-go="rating"]')) loadWeeklyTop();
-  if (event.target.closest('[data-page="staff"],[data-go="staff"]')) loadStaffLeadership();
  });
  setBonusWeek(-1);
  bonusForm.addEventListener("submit",calculateBonuses);
