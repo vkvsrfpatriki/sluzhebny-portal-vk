@@ -1290,7 +1290,8 @@ const roles = {
  chief_of_staff:"Начальник штаба"
 };
 const roleOrder = Object.keys(roles);
-const roleLevel = (role) => roleOrder.indexOf(role);
+const staffCommandRoles = ["deputy_chief_of_staff","chief_of_staff"];
+const roleLevel = (role) => staffCommandRoles.includes(role) ? roleOrder.indexOf(staffCommandRoles[0]) : roleOrder.indexOf(role);
 const redirectTo = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/registration-preview/";
 const portalHome = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/";
 const isCallbackPage = location.pathname.startsWith(new URL(redirectTo).pathname);
@@ -1314,7 +1315,7 @@ const reportQueues = Object.fromEntries(Object.entries(reportQueuePanels).map(([
 }]));
 
 function canAssignRoles(){
- return accountRole === "chief_of_staff" || accountRole === "deputy_chief_of_staff";
+ return staffCommandRoles.includes(accountRole);
 }
 function canOpenRoleDirectory(){
  return canAssignRoles() || firstChiefSetup;
@@ -1790,7 +1791,7 @@ async function showAssignments(){
    const select = document.createElement("select");
    select.setAttribute("aria-label","Роль для "+account.discord_name);
    select.append(new Option("Выбери роль",""));
-   const available = setup ? ["chief_of_staff"] : roleOrder.slice(0,roleLevel(accountRole));
+   const available = setup ? staffCommandRoles : roleOrder;
    for (const key of available) select.append(new Option(roles[key],key));
    const button = document.createElement("button");
    button.type = "button";
@@ -1801,9 +1802,10 @@ async function showAssignments(){
    select.addEventListener("change", () => { button.disabled = !select.value || select.value === account.staff_role; });
    button.addEventListener("click", async () => {
     if (version !== stateVersion || !canOpenRoleDirectory() || !available.includes(select.value)) return;
-    if (!window.confirm("Назначить роль «"+roles[select.value]+"» пользователю "+account.discord_name+"?")) return;
+    const selectedRole = select.value;
+    if (!window.confirm("Назначить роль «"+roles[selectedRole]+"» пользователю "+account.discord_name+"?")) return;
     select.disabled = button.disabled = true;
-    const {error} = await client.rpc("portal_assign_role",{target_user:account.user_id,target_role:select.value});
+    const {error} = await client.rpc("portal_assign_role",{target_user:account.user_id,target_role:selectedRole});
     if (version !== stateVersion || !canOpenRoleDirectory()) return;
     if (error) {
      roleStatus.textContent = "Не удалось сохранить роль. Обнови список и попробуй снова.";
@@ -1815,7 +1817,7 @@ async function showAssignments(){
      if (version !== stateVersion) return;
      await showAccount(data.session);
      go("reports");
-     document.getElementById("portalSessionStatus").textContent = "Первый начальник штаба назначен.";
+     document.getElementById("portalSessionStatus").textContent = "Роль «"+roles[selectedRole]+"» выдана.";
      return;
     }
     loadStaffLeadership();
@@ -1870,7 +1872,7 @@ async function showAssignments(){
   const pendingOnly = document.getElementById("pendingRolesOnly").checked;
   rows.forEach(({row,search,pending}) => {row.hidden = !search.includes(query) || (pendingOnly && !pending);});
   roleStatus.textContent = rows.some(({row}) => !row.hidden)
-   ? firstChiefSetup ? "Выбери один аккаунт и выдай роль начальника штаба." : ""
+   ? firstChiefSetup ? "Выбери аккаунт и назначь начальника штаба или его заместителя." : ""
    : "Пользователи не найдены.";
  }
  assignments.replaceChildren(table);
