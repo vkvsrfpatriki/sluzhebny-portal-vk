@@ -1,11 +1,16 @@
 const positions = {
- employee: 'Сотрудник ВК',
+ employee: 'Военнослужащий военного комиссариата',
+ deputy_head_ok: 'Зам.Нач.ОК',
+ deputy_head_op: 'Зам.Нач.ОП',
+ head_ok: 'Нач.ОК',
+ head_op: 'Нач.ОП',
  senior_staff: 'Старший состав',
  deputy: 'ЗВК',
  commissioner: 'Комиссар',
  deputy_chief_of_staff: 'Заместитель начальника штаба',
  chief_of_staff: 'Начальник штаба'
 };
+const departmentPositions = ["deputy_head_ok","deputy_head_op","head_ok","head_op"];
 const salary = {
  employee: [55000, 110000, 220000, 0],
  senior_staff: [65000, 130000, 260000, 0],
@@ -37,14 +42,17 @@ function actionRate(action) {
  return {pay:defaultPay[action.id] || 0,plan:Number(action.category ?? action.group) === 0};
 }
 function settingsFor(saved, catalog) {
+ const salaries = Object.fromEntries(Object.entries(salary).map(([id,values]) => [
+  id,Object.fromEntries(salaryFields.map(([key],index) => [key,values[index]]))
+ ]));
+ const employeeSalary = saved?.positions?.employee || salaries.employee;
+ for (const id of departmentPositions) salaries[id] = employeeSalary;
  return {
   pointMin:catalog.minimum,pointTarget:catalog.target,actionMin:5,actionTarget:10,
   deductionLow:50,deductionMin:20,awardMin:100000,awardMax:700000,seniorMax:500000,
   fundMin:8000000,fundMax:20000000,deadlineDay:6,deadlineHour:19,
-  positions:Object.fromEntries(Object.entries(salary).map(([id,values]) => [
-   id,Object.fromEntries(salaryFields.map(([key],index) => [key,values[index]]))
-  ])),
   ...saved,
+  positions:{...salaries,...saved?.positions},
   rates:{...Object.fromEntries(catalog.actions.map(action => [action.id,actionRate(action)])),...saved?.rates}
  };
 }

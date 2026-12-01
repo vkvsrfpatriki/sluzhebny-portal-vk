@@ -1310,7 +1310,7 @@ syncWeeklyProfile();
 refreshWeeklyReport();
 </script>
 <script type="module">
-import {setupPayroll,renderItemReview} from "./weekly-payroll.js?v=2";
+import {setupPayroll,renderItemReview} from "./weekly-payroll.js?v=3";
 let payroll;
 // Use only the project's publishable key here.
 const config = {"url":"https://zrcimhwyrunblodtssne.supabase.co","publishableKey":"sb_publishable_VQZm8JVpSO1xVY2g4_Y0IQ_e-0ucq3K"};
@@ -1323,8 +1323,10 @@ const pending = document.getElementById("portalPending");
 const leadership = document.getElementById("portalLeadership");
 const assignments = document.getElementById("portalAssignments");
 const accountControls = document.getElementById("portalAccountControls");
+const departmentRoles = {"deputy_head_ok":"Зам.Нач.ОК","deputy_head_op":"Зам.Нач.ОП","head_ok":"Нач.ОК","head_op":"Нач.ОП"};
 const roles = {
- employee:"Сотрудник ВК",
+ employee:"Военнослужащий военного комиссариата",
+ ...departmentRoles,
  senior_staff:"Старший состав",
  deputy:"ЗВК",
  commissioner:"Комиссар",
@@ -2368,7 +2370,7 @@ async function loadWeeklyRoster(queue,version,filter){
     const directory = await client.rpc("portal_role_directory");
     if (version !== queue.version || !canAssignRoles()) return;
     if (directory.error) throw directory.error;
-    const eligible = new Set(directory.data.filter((person) => ["employee","senior_staff","deputy","commissioner"].includes(person.staff_role)).map((person) => person.user_id));
+    const eligible = new Set(directory.data.filter((person) => Object.hasOwn(roles,person.staff_role) && !staffCommandRoles.includes(person.staff_role)).map((person) => person.user_id));
     const recipients = missing.filter((person) => eligible.has(person.employee_id));
     if (!recipients.length) {queue.status.textContent = "Нет сотрудников для напоминания.";return;}
     if (!window.confirm("Отправить напоминание за "+formatBonusPeriod(start,end)+"?\n\n"+recipients.map((person) => person.employee_name+(person.employee_static ? " · "+person.employee_static : "")).join("\n"))) return;
@@ -2751,7 +2753,9 @@ async function copyWeeklyReportText(){
  const start = field("start");
  const end = field("end");
  const date = value => value.split("-").reverse().join(".");
- const author = [field("name"),currentProfile.position.trim() || roles[accountRole],field("rank"),field("passport")]
+ const savedPosition = currentProfile.position.trim();
+ const position = departmentRoles[accountRole] || (savedPosition === "Сотрудник ВК" ? roles.employee : savedPosition) || roles[accountRole];
+ const author = [field("name"),position,field("rank"),field("passport")]
   .filter(Boolean).join(", ");
  const lines = [
   "Я, "+author+", предоставляю отчёт о проделанной работе за неделю, в период с "+date(start)+" по "+date(end),
