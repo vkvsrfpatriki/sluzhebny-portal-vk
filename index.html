@@ -469,6 +469,9 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .weeklyEvidenceHint[hidden],.weeklyReviewHint[hidden],#weeklyDraftConflict[hidden]{display:none}
 #weeklyCloudDraftStatus:empty{display:none}
 #weeklyDraftConflict{margin:0 0 12px}
+.weeklyTopCategories{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.weeklyTopCategories [aria-pressed=true]{background:#233c34;color:var(--accent,#a5e2c7);border-color:#659884}
+@media(max-width:600px){.weeklyTopCategories{gap:6px}.weeklyTopCategories button{font-size:13px}}
 </style>
 </head>
 <body>
@@ -602,7 +605,14 @@ const pages = {
 const staffTopMarkup = `
  <section class="panel staffSection">
   <h2>Топ сотрудников</h2>
-  <p class="muted">По баллам из одобренных еженедельных отчётов</p>
+  <p class="muted" id="weeklyTopMetric">По баллам из одобренных еженедельных отчётов</p>
+  <div class="weeklyTopCategories" role="group" aria-label="Категории рейтинга">
+   <button class="action secondary" type="button" data-top-category="overall" aria-pressed="true">Общий топ</button>
+   <button class="action secondary" type="button" data-top-category="recruitment" aria-pressed="false">Лучший по призывам</button>
+   <button class="action secondary" type="button" data-top-category="instruction" aria-pressed="false">Лучший по лекциям и экзаменам</button>
+   <button class="action secondary" type="button" data-top-category="excursions" aria-pressed="false">Лучший по экскурсиям</button>
+   <button class="action secondary" type="button" data-top-category="academy_reviews" aria-pressed="false">Лучший по проверке отчётов ВА</button>
+  </div>
   <div class="weeklyTopFilters">
    <button class="action weeklyTopWeek selected" type="button" data-top-offset="0" aria-pressed="true">Текущая неделя</button>
    <button class="action secondary weeklyTopWeek" type="button" data-top-offset="-1" aria-pressed="false">Прошлая неделя</button>
@@ -2173,27 +2183,38 @@ function renderReportBody(target, body){
 
 const reviewLabels = {pending:"На проверке",approved:"Одобрен",rejected:"Отклонён"};
 let weeklyTopVersion = 0;
+const weeklyTopColumns = {overall:"Баллы",recruitment:"Призывы",instruction:"Лекции и экзамены",excursions:"Экскурсии",academy_reviews:"Отчёты ВА"};
 async function loadWeeklyTop(){
  const version = ++weeklyTopVersion;
  const status = document.getElementById("weeklyTopStatus");
  const target = document.getElementById("weeklyTopTable");
  target.replaceChildren();
  if (!accountRole || !accountId) return;
+ const category = document.querySelector("[data-top-category][aria-pressed=true]")?.dataset.topCategory || "overall";
+ const overall = category === "overall";
+ document.getElementById("weeklyTopMetric").textContent = overall ? "По баллам из одобренных еженедельных отчётов"
+  : "По количеству зачтённых действий в одобренных еженедельных отчётах";
  const offset = Number(document.querySelector("[data-top-offset][aria-pressed=true]")?.dataset.topOffset || 0);
  const selectedDate = document.getElementById("weeklyTopDate").value;
  const [start,end] = selectedDate ? weeklyPeriod(selectedDate,0) : weeklyPeriod(weeklyToday(),offset);
  status.textContent = "Загрузка…";
- const {data,error} = await client.rpc("portal_weekly_leaderboard",{start_date:start,end_date:end});
+ const args = {start_date:start,end_date:end};
+ const {data,error} = overall ? await client.rpc("portal_weekly_leaderboard",args)
+  : await client.rpc("portal_weekly_category_leaderboard",{...args,category});
  if (version !== weeklyTopVersion || !accountRole) return;
- if (error || !data.length) {
-  status.textContent = error ? "Не удалось загрузить топ." : "За эту неделю пока нет одобренных отчётов с баллами.";
+ const period = [start,end].map(date=>date.split("-").reverse().join(".")).join(" — ");
+ if (error || !data?.length) {
+  status.textContent = error ? "Не удалось загрузить топ." : period+" · "+
+   (overall ? "Пока нет одобренных отчётов с баллами." : "Пока нет зачтённых действий в этой категории.");
   return;
  }
- status.textContent = [start,end].map((date)=>date.split("-").reverse().join(".")).join(" — ");
+ status.textContent = period;
  const table = document.createElement("table");
  table.className = "fakeTable";
- table.innerHTML = '<thead><tr><th scope="col">Место</th><th scope="col">Сотрудник</th><th scope="col">Баллы</th></tr></thead><tbody></tbody>';
- const max = Math.max(1,...data.map(item => Number(item.points) || 0));
+ table.innerHTML = '<thead><tr><th scope="col">Место</th><th scope="col">Сотрудник</th><th scope="col"></th></tr></thead><tbody></tbody>';
+ table.tHead.rows[0].cells[2].textContent = weeklyTopColumns[category];
+ const scoreFor = item => Number(overall ? item.points : item.total) || 0;
+ const max = Math.max(1,...data.map(scoreFor));
  const numbers = new Intl.NumberFormat("ru-RU");
  for (const item of data) {
   const row = table.tBodies[0].insertRow();
@@ -2207,10 +2228,10 @@ async function loadWeeklyTop(){
   score.className = "topPoints";
   const progress = document.createElement("progress");
   progress.max = max;
-  progress.value = Number(item.points) || 0;
+  progress.value = scoreFor(item);
   progress.setAttribute("aria-hidden","true");
   const amount = document.createElement("span");
-  amount.textContent = numbers.format(item.points);
+  amount.textContent = numbers.format(scoreFor(item));
   score.append(progress,amount);
   row.insertCell().append(score);
  }
@@ -3335,6 +3356,11 @@ async function init(){
  };
  for (const button of topWeeks) button.onclick = () => {topDate.value = "";selectTopWeek(button);};
  topDate.onchange = () => selectTopWeek(topDate.value ? null : topWeeks[0]);
+ const topCategories = [...document.querySelectorAll("[data-top-category]")];
+ for (const button of topCategories) button.onclick = () => {
+  for (const option of topCategories) option.setAttribute("aria-pressed",String(option === button));
+  loadWeeklyTop();
+ };
  setupReportDrafts();
  document.getElementById("closeWeeklySubmittedView").onclick = closeWeeklySubmittedView;
  document.getElementById("continueWeeklyDraft").onclick = () => {
