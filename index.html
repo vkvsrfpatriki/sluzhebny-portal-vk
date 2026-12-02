@@ -3303,7 +3303,11 @@ async function init(){
   await showAccount(data.session);
   client.auth.onAuthStateChange((event, session) => {
    if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
-    setTimeout(() => showAccount(session),0);
+    setTimeout(() => {
+     // A session may be confirmed again when this tab regains focus.
+     if (event === "SIGNED_IN" && session?.user?.id === accountId) return;
+     showAccount(session);
+    },0);
    }
   });
  } catch {
