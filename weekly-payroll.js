@@ -26,6 +26,7 @@ const defaultPay = {
 const salaryFields = [['zero','Без минимума'],['min','Минимум'],['normal','Норма'],['cap','Предел с доплатой (0 — без предела)']];
 const settingGroups = [
  ['План недели', [['pointMin','Минимум баллов'],['pointTarget','Норма баллов'],['actionMin','Минимум зачтённых действий'],['actionTarget','Норма зачтённых действий']]],
+ ['Благодарности', [['thanksPoints','Баллов за одну благодарность',10000,1]]],
  ['Вычеты и надбавки', [['deductionLow','Вычет без минимума, %',100],['deductionMin','Вычет при минимуме, %',100],
   ['awardMin','Минимальная награда из фонда'],['awardMax','Максимальная награда из фонда'],['seniorMax','Максимум премии старшего состава']]],
  ['Фонд и срок', [['fundMin','Нижняя граница фонда'],['fundMax','Верхняя граница фонда'],['deadlineHour','Час по МСК',23]]]
@@ -50,7 +51,7 @@ function settingsFor(saved, catalog) {
  return {
   pointMin:catalog.minimum,pointTarget:catalog.target,actionMin:5,actionTarget:10,
   deductionLow:50,deductionMin:20,awardMin:100000,awardMax:700000,seniorMax:500000,
-  fundMin:8000000,fundMax:20000000,deadlineDay:6,deadlineHour:19,
+  thanksPoints:50,fundMin:8000000,fundMax:20000000,deadlineDay:6,deadlineHour:19,
   ...saved,
   positions:{...salaries,...saved?.positions},
   rates:{...Object.fromEntries(catalog.actions.map(action => [action.id,actionRate(action)])),...saved?.rates}
@@ -217,8 +218,9 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    for (const [title,entries] of settingGroups) {
     const group = node('fieldset');
     group.append(node('legend',title));
-    for (const [key,label,max] of entries) {
+    for (const [key,label,max,min = 0] of entries) {
      const input = numberInput(cfg[key],max);
+     input.min = min;
      fields.set(key,input);
      group.append(labeled(label,input));
     }

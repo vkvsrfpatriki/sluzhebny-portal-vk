@@ -485,6 +485,9 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .nav .ico .portalLogoImage{width:17px}
 .reportPaperMark .portalLogoImage{width:50px;margin:0 auto 4px}
 .portalReportSeal .portalLogoImage{width:26px;margin:2px auto}
+.weeklyThanksInput{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.weeklyThanksInput input{width:105px}
+.weeklyThanksInput small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -1313,6 +1316,17 @@ let weeklyActions = fallbackWeeklyActions;
 let weeklyRows = [];
 let weeklyItemFeedback = new Map();
 let weeklyRules = [];
+let weeklyThanksRates = [];
+function weeklyThanksRate(start = weeklyField("start").value){
+ return weeklyThanksRates.find(rate => rate.week_start <= start)?.points || 50;
+}
+function thanksFromPoints(points,rate){
+ return Number.isSafeInteger(points) && points >= 0 ? Math.min(999999,Math.floor(points/rate)) : 0;
+}
+function weeklyThanksValue(row,entry){
+ const input = row.querySelector("[data-week-thanks]");
+ if (input) input.value = entry?.thanksPoints ?? (entry?.count ? entry.count * weeklyThanksRate() : "");
+}
 let displayedRulesRevision = null;
 const defaultWeeklyRules = {revision:null,minimum:200,target:400,actions:fallbackWeeklyActions};
 function weeklyRulesFor(start){
@@ -1325,8 +1339,11 @@ function renderWeeklyFields(){
   if (action.group !== group) return "";
   const name = reportEscape(action.title);
   return '<div class="catalogItem" data-week-action="'+index+'"><div class="catalogRow"><strong>'+name+'</strong>'+
-   '<span class="catalogCount"><button type="button" class="action secondary" data-week-step="-1" aria-label="Уменьшить: '+name+'" disabled>−</button>'+
-   '<output aria-label="Количество: '+name+'">0</output><button type="button" class="action secondary" data-week-step="1" aria-label="Увеличить: '+name+'">+</button></span></div>'+
+   (action.id === "thanks"
+    ? '<div class="weeklyThanksInput"><label>Баллы благодарностей <input data-week-thanks type="number" inputmode="numeric" min="0" step="1"></label>'+
+      '<small data-thanks-rate></small><output aria-label="Количество благодарностей">0</output></div>'
+    : '<span class="catalogCount"><button type="button" class="action secondary" data-week-step="-1" aria-label="Уменьшить: '+name+'" disabled>−</button>'+
+      '<output aria-label="Количество: '+name+'">0</output><button type="button" class="action secondary" data-week-step="1" aria-label="Увеличить: '+name+'">+</button></span>')+'</div>'+
    '<details class="catalogEvidence"><summary>Доказательства</summary><textarea rows="2" aria-label="Доказательства: '+name+'" placeholder="По одной ссылке на строку"></textarea></details>'+
    '<p class="weeklyEvidenceHint" hidden></p><p class="weeklyReviewHint" hidden></p></div>';
  }).join("")+'</details>'
@@ -1338,7 +1355,8 @@ function syncWeeklyRules(saved){
  const rule = weeklyRulesFor(weeklyField("start").value);
  if (rule.revision === displayedRulesRevision) return false;
  const previous = {...saved,...Object.fromEntries(weeklyActions.map((action,index) => [action.id,{
-  count:action.count, links:weeklyRows[index].querySelector("textarea").value
+  count:action.count, links:weeklyRows[index].querySelector("textarea").value,
+  ...(action.id === "thanks" ? {thanksPoints:weeklyRows[index].querySelector("[data-week-thanks]").valueAsNumber || 0} : {})
  }]))};
  displayedRulesRevision = rule.revision;
  weeklyActions = rule.actions.map(action => ({...action,group:action.category ?? action.group,
@@ -1346,6 +1364,7 @@ function syncWeeklyRules(saved){
  renderWeeklyFields();
  weeklyActions.forEach((action,index) => {
   const links = previous[action.id]?.links;
+  weeklyThanksValue(weeklyRows[index],previous[action.id]);
   weeklyRows[index].querySelector("textarea").value = typeof links === "string" ? links : "";
   updateWeeklyRow(weeklyRows[index],action);
  });
@@ -1439,6 +1458,16 @@ function updateWeeklyEvidenceHints(){
  });
 }
 function refreshWeeklyReport(){
+ const thanksIndex = weeklyActions.findIndex(action => action.id === "thanks");
+ if (thanksIndex >= 0) {
+  const row = weeklyRows[thanksIndex];
+  const rate = weeklyThanksRate();
+  const input = row.querySelector("[data-week-thanks]");
+  input.max = 1000000 * rate - 1;
+  row.querySelector("[data-thanks-rate]").textContent = rate+" баллов за одну";
+  weeklyActions[thanksIndex].count = thanksFromPoints(input.valueAsNumber,rate);
+  updateWeeklyRow(row,weeklyActions[thanksIndex]);
+ }
  updateWeeklyEvidenceHints();
  const field = (name, fallback = "—") => reportEscape(weeklyField(name).value.trim() || fallback);
  const date = (name) => field(name).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3.$2.$1");
@@ -1461,7 +1490,8 @@ function refreshWeeklyReport(){
     '<li><a href="'+reportEscape(href)+'" target="_blank" rel="noopener noreferrer">'+reportEscape(label)+'</a></li>'
    ).join("");
    return '<li>'+reportEscape(action.title)+' — '+action.unit+': <b>'+action.count+'</b>'+
-    (showPoints ? ' ('+action.count*action.rate+' баллов)' : '')+
+    (action.id === "thanks" ? ' · баллы благодарностей: '+(weeklyRows[index].querySelector("[data-week-thanks]").valueAsNumber || 0)
+     : showPoints ? ' ('+action.count*action.rate+' баллов)' : '')+
     (evidence ? '<div class="reportEvidenceLabel">Доказательства:</div><ol class="reportEvidence">'+evidence+'</ol>' : '')+'</li>';
   }).join("");
   return items ? '<li><b>'+title+':</b><ol>'+items+'</ol></li>' : "";
@@ -1489,8 +1519,9 @@ function refreshWeeklyReport(){
   reportCertification(weeklyField("rank").value,weeklyField("name").value);
 }
 function updateWeeklyRow(row, action){
- row.querySelector("output").textContent = action.count;
- row.querySelector('[data-week-step="-1"]').disabled = action.count === 0;
+ row.querySelector("output").textContent = action.id === "thanks" ? "Количество: "+action.count : action.count;
+ const minus = row.querySelector('[data-week-step="-1"]');
+ if (minus) minus.disabled = action.count === 0;
  row.classList.toggle("selected", action.count > 0);
 }
 weeklyPage.addEventListener("input",refreshWeeklyReport);
@@ -1526,6 +1557,7 @@ document.getElementById("weeklyReset").addEventListener("click", () => {
  weeklyActions.forEach((action, index) => {
   action.count = 0;
   weeklyRows[index].querySelector("textarea").value = "";
+  weeklyThanksValue(weeklyRows[index],null);
   updateWeeklyRow(weeklyRows[index], action);
  });
  weeklyField("summary").value = "";
@@ -1538,7 +1570,7 @@ syncWeeklyProfile();
 refreshWeeklyReport();
 </script>
 <script type="module">
-import {setupPayroll,renderItemReview} from "./weekly-payroll.js?v=3";
+import {setupPayroll,renderItemReview} from "./weekly-payroll.js?v=4";
 let payroll;
 // Use only the project's publishable key here.
 const config = {"url":"https://zrcimhwyrunblodtssne.supabase.co","publishableKey":"sb_publishable_VQZm8JVpSO1xVY2g4_Y0IQ_e-0ucq3K"};
@@ -1934,6 +1966,7 @@ async function showAccount(session){
   resetWeeklyDraftSync();
   staffView = "leadership";
   weeklyRules = [];
+  weeklyThanksRates = [];
   draftOwner = nextId;
   for (const kind of Object.keys(reportCorrections)) setReportCorrection(kind, null);
   restoreWeeklyDraftPeriod();
@@ -2971,6 +3004,8 @@ function validateReport(kind){
  }
  const [actions,rows] = reportDraftRows(kind);
  for (const [index,action] of actions.entries()) {
+  const thanks = weekly ? rows[index].querySelector("[data-week-thanks]") : null;
+  if (thanks && !thanks.validity.valid) return showReportValidation(kind,thanks,"Укажи целое неотрицательное количество баллов благодарностей.");
   if (!action.count || (weekly && !weeklyActionAllowed(action))) continue;
   const evidence = rows[index].querySelector("textarea");
   if (evidence.value.trim().split(/\s+/).some(token => token && !reportEvidenceLinks(token).length)) {
@@ -3122,10 +3157,17 @@ async function refreshWeeklyRules(){
     updateWeeklyDeadline();
    }
   }).catch(() => {});
-  const {data,error} = await client.rpc("portal_report_rules");
-  if (request !== weeklyRulesRequest || accountId !== user || !accountRole || error || !Array.isArray(data) || !data.length) return false;
+  const [{data,error},{data:rates,error:rateError}] = await Promise.all([
+   client.rpc("portal_report_rules"),client.rpc("portal_weekly_thanks_rates")
+  ]);
+  if (request !== weeklyRulesRequest || accountId !== user || !accountRole || error || rateError || !Array.isArray(data) || !data.length) return false;
+  weeklyThanksRates = rates || [];
   weeklyRules = data;
-  if (syncWeeklyRules(draftOwner ? readReportDraft(draftKey("weekly"))?.entries : null)) refreshWeeklyReport();
+  const saved = draftOwner ? readReportDraft(draftKey("weekly"))?.entries : null;
+  syncWeeklyRules(saved);
+  const thanksRow = weeklyList.querySelector("[data-week-thanks]")?.closest("[data-week-action]");
+  if (thanksRow && saved?.thanks && saved.thanks.thanksPoints == null) weeklyThanksValue(thanksRow,saved.thanks);
+  refreshWeeklyReport();
   renderHomeWeeklyPoints();
   return true;
  } catch {
@@ -3843,7 +3885,9 @@ function captureReportDraft(kind, forSubmission = false){
  const fields = Object.fromEntries(reportDraftFields(kind).map((field) => [field.dataset.weekField || field.dataset.reportField || field.id,field.type === "checkbox" ? field.checked : field.value]));
  const entries = Object.fromEntries(actions.flatMap((action,index) => {
   if (forSubmission && (!action.count || (kind === "weekly" && !weeklyActionAllowed(action)))) return [];
-  return [[action.id,{count:action.count,links:rows[index].querySelector("textarea").value}]];
+  const entry = {count:action.count,links:rows[index].querySelector("textarea").value};
+  if (kind === "weekly" && action.id === "thanks") entry.thanksPoints = rows[index].querySelector("[data-week-thanks]").valueAsNumber || 0;
+  return [[action.id,entry]];
  }));
  return {fields,entries};
 }
@@ -3877,8 +3921,10 @@ function restoreReportDraft(kind, fallback, skipCloud = false){
   const row = rows[index];
   action.count = Number.isSafeInteger(entry?.count) ? Math.min(999999,Math.max(0,entry.count)) : 0;
   row.querySelector("textarea").value = typeof entry?.links === "string" ? entry.links : "";
-  if (kind === "weekly") updateWeeklyRow(row,action);
-  else {
+  if (kind === "weekly") {
+   weeklyThanksValue(row,entry);
+   updateWeeklyRow(row,action);
+  } else {
    row.querySelector("output").textContent = action.count;
    row.querySelector('[data-step="-1"]').disabled = !action.count;
    row.classList.toggle("selected",!!action.count);
