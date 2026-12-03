@@ -2114,8 +2114,9 @@ async function showAssignments(){
   const cell = row.insertCell();
   cell.textContent = roles[account.staff_role] || "Ожидает назначения";
   const setup = firstChiefSetup;
-  const canEdit = canAssignRoles() && account.user_id !== accountId &&
-   roleLevel(account.staff_role) < roleLevel(accountRole);
+  const owner = accountId === "7f0f52b7-7f50-45f5-97df-334861fdb4a0";
+  const canEdit = canAssignRoles() && account.user_id !== accountId && account.user_id !== "7f0f52b7-7f50-45f5-97df-334861fdb4a0" &&
+   (owner || roleLevel(account.staff_role) < roleLevel(accountRole));
   if (canEdit || setup) {
    const controls = document.createElement("div");
    controls.className = "roleAssignment";
@@ -2155,6 +2156,18 @@ async function showAssignments(){
     await showAssignments();
    });
    controls.append(select,button);
+   if (owner && account.staff_role) {
+    const revoke = document.createElement("button");
+    revoke.type = "button"; revoke.className = "action secondary"; revoke.textContent = "Снять роль";
+    revoke.onclick = async () => {
+     if (!window.confirm("Снять роль у "+account.discord_name+"?")) return;
+     revoke.disabled = true;
+     const {error} = await client.rpc("portal_assign_role",{target_user:account.user_id,target_role:null});
+     if (error) {roleStatus.textContent = "Не удалось снять роль."; revoke.disabled = false; return;}
+     await showAssignments();
+    };
+    controls.append(revoke);
+   }
    cell.append(controls);
   }
   const rankCell = row.insertCell();
