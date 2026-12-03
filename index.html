@@ -520,6 +520,25 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .vkPodiumStep{display:grid;place-items:center;width:100%;height:58px;border:1px solid #64766d;background:linear-gradient(160deg,#35473d,#24332b);border-radius:8px;font-size:25px;font-weight:700}.vkPodiumPerson[data-place="1"] .vkPodiumStep{height:82px;border-color:#8e7848;background:linear-gradient(160deg,#55482b,#332f23)}.vkPodiumPerson[data-place="3"] .vkPodiumStep{height:43px;border-color:#916c54;background:linear-gradient(160deg,#49372c,#2e2923)}
 .vkTopMobileRow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:9px;padding:12px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:9px}.vkTopMobileRow span{color:var(--muted);font-size:12px}.vkTopMobileRow strong{font-size:13px;overflow-wrap:anywhere}.vkTopMobileRow b{font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
 }
+
+.vkDesktopPodium,.vkDesktopRemaining{display:none}
+@media(min-width:601px){
+.weeklyTopCard{padding:16px;background:var(--panel2)}
+.vkDesktopPodium{display:block;padding:22px clamp(12px,4vw,48px) 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-bottom:22px}
+.vkDesktopPodiumHeading{text-align:center;font-size:12px;letter-spacing:.13em;font-weight:700;color:var(--gold);margin-bottom:20px}
+.vkDesktopPodium .vkTopPodium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:16px;max-width:850px;margin:auto}
+.vkDesktopPodium .vkPodiumPerson{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;min-width:0;color:#c8d0d5;grid-column:1;grid-row:1}
+.vkDesktopPodium .vkPodiumPerson[data-place="1"]{grid-column:2;color:#d8bd79}.vkDesktopPodium .vkPodiumPerson[data-place="3"]{grid-column:3;color:#dba887}
+.vkDesktopPodium .vkPodiumAvatar{display:grid;place-items:center;width:56px;height:56px;border:2px solid currentColor;border-radius:50%;background:var(--panel2);font-size:27px;font-weight:700}
+.vkDesktopPodium [data-place="1"] .vkPodiumAvatar{width:74px;height:74px;font-size:38px}
+.vkDesktopPodium .vkPodiumPerson strong{font-size:15px;color:var(--text);overflow-wrap:anywhere;min-height:38px;display:grid;place-items:center}
+.vkDesktopPodium .vkPodiumPerson b{font-size:28px;line-height:1.1}.vkDesktopPodium .vkPodiumPerson small{font-size:12px;color:var(--muted)}
+.vkDesktopPodium .vkPodiumStep{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:85px;border:1px solid #64766d;background:linear-gradient(150deg,#35473d,#24332b);border-radius:12px;font-size:32px;font-weight:700}
+.vkDesktopPodium .vkPodiumStep:after{content:"МЕСТО";font-size:10px;letter-spacing:.12em}
+.vkDesktopPodium [data-place="1"] .vkPodiumStep{height:115px;border-color:#8e7848;background:linear-gradient(150deg,#55482b,#332f23)}
+.vkDesktopPodium [data-place="3"] .vkPodiumStep{height:65px;border-color:#916c54;background:linear-gradient(150deg,#49372c,#2e2923)}
+.vkDesktopRemaining:not([hidden]){display:block;margin:0 0 12px}.weeklyTopCard .vkDesktopLeaderRow,.weeklyTopCard .vkDesktopNoRemaining{display:none}
+}
 </style>
 </head>
 <body>
@@ -2382,6 +2401,14 @@ async function loadWeeklyTop(){
   card.append(avatar,name,points,label,step);podium.append(card);
  }
  mobile.append(podium);
+ const desktop=document.createElement("div");desktop.className="vkDesktopPodium";
+ const heading=document.createElement("div");heading.className="vkDesktopPodiumHeading";heading.textContent="ЛУЧШИЕ СОТРУДНИКИ НЕДЕЛИ";
+ desktop.append(heading,podium.cloneNode(true));
+ target.prepend(desktop);
+ const remainingTitle=document.createElement("h3");remainingTitle.className="vkDesktopRemaining";remainingTitle.textContent="Общий рейтинг";
+ table.before(remainingTitle);
+ for(const row of Array.from(table.tBodies[0].rows).slice(0,3))row.classList.add("vkDesktopLeaderRow");
+ if(data.length<=3){table.classList.add("vkDesktopNoRemaining");remainingTitle.hidden=true;}
  for(const item of data.slice(3)){
   const row=document.createElement("div");row.className="vkTopMobileRow";
   const place=document.createElement("span");place.textContent=String(item.place).padStart(2,"0");
