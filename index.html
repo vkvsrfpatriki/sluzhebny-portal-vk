@@ -587,7 +587,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
    <label>Минимум за неделю<input name="minimum" type="number" min="0" max="1000000" step="1" required></label>
    <label>Норма за неделю<input name="target" type="number" min="0" max="1000000" step="1" required></label>
   </div>
-  <p class="muted">Порядок выполненных работ: перемещай строки стрелками. В форме и PDF работы отображаются в этом порядке внутри каждого раздела.</p><div class="rulesTableWrap"><table class="fakeTable"><thead><tr><th>Порядок</th><th>Вид работы</th><th>Раздел</th><th>Баллы за раз</th><th>Доступ</th></tr></thead><tbody id="weeklyRuleRows"></tbody></table></div>
+  <p class="muted">Порядок выполненных работ: перемещай строки стрелками. В форме и PDF работы отображаются в этом порядке внутри каждого раздела.</p><div class="rulesTableWrap"><table class="fakeTable"><thead><tr><th>Порядок</th><th>Вид работы</th><th>Раздел</th><th>Баллы за раз</th><th>Доступ</th><th>Удаление</th></tr></thead><tbody id="weeklyRuleRows"></tbody></table></div>
   <div class="row rulesActions">
    <button id="addWeeklyRule" type="button" class="action secondary">Добавить работу</button><button id="resetWeeklyOrder" type="button" class="action secondary">Стандартный порядок</button>
    <button type="submit" class="action">Сохранить правила</button>
@@ -3235,6 +3235,17 @@ function weeklyRuleEditorRow(action){
  }
  row.insertCell().append(order);
  for (const field of [title,group,rate,access]) row.insertCell().append(field);
+ const remove = document.createElement("button");
+ remove.type = "button";
+ remove.className = "action secondary";
+ remove.style.color = "#ff9999";
+ remove.textContent = "Удалить";
+ remove.onclick = () => {
+  if (!canAssignRoles()) return;
+  if (row.parentElement.rows.length <= 1) {window.alert("Оставь хотя бы один критерий.");return;}
+  if (window.confirm("Удалить критерий «"+(title.value.trim() || "Новая работа")+"»? Изменение вступит в силу после сохранения правил.")) row.remove();
+ };
+ row.insertCell().append(remove);
  return row;
 }
 function setupWeeklyRulesEditor(){
