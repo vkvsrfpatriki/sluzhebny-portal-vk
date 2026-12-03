@@ -488,6 +488,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .weeklyThanksInput{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .weeklyThanksInput input{width:105px}
 .weeklyThanksInput small{color:var(--muted)}
+#headerNotificationBell{position:relative;display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:1px solid #52634c;border-radius:12px;background:#243329;color:#e7d5a0;cursor:pointer}#headerNotificationBell:hover,#headerNotificationBell:focus-visible{border-color:#d8bd79}#headerNotificationCount{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 4px;border-radius:12px;background:#b94040;color:white;font-size:11px;font-weight:700;line-height:19px;text-align:center}#headerNotificationCount[hidden]{display:none!important}@media(max-width:600px){#headerNotificationBell{flex-shrink:0}.portalTop .topright{max-width:100%}}
 </style>
 </head>
 <body>
@@ -519,6 +520,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
    <button type="button" data-staff-view="employee" aria-pressed="false">Сотрудник</button>
    <button type="button" data-staff-view="leadership" aria-pressed="true">Руководство</button>
   </div>
+  <button id="headerNotificationBell" type="button" data-go="notifications" aria-label="Уведомления" title="Уведомления"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="headerNotificationCount" hidden></span></button>
   <button type="button" class="user profileShortcut headerProfile" data-go="profile" aria-label="Открыть мой профиль" title="Мой профиль"><span class="avatar" aria-hidden="true"><span id="headerInitials">ВК</span><img id="headerAvatar" alt="" hidden></span><b id="headerAccountName">Профиль</b></button>
   <button class="headerLogout" type="button" data-portal-signout>Выйти</button>
  </div>
@@ -996,7 +998,7 @@ Object.entries(pages).forEach(([id,p]) => {
  }
  host.appendChild(section);
 });
-const portalPages = new Set(["reports","rating","profile","portalReportsQueue","portalLeadership","portalRules","portalPayroll"]);
+const portalPages = new Set(["reports","rating","profile","notifications","portalReportsQueue","portalLeadership","portalRules","portalPayroll"]);
 function go(id) {
  const page = id === "home" ? "reports" : id;
  if (!portalPages.has(page)) return;
@@ -1824,6 +1826,13 @@ const notificationLabels = {
  weekly_reminder:"Напоминание: сдай еженедельный отчёт"
 };
 const notificationList = document.getElementById("portalNotificationList");
+const notificationBell = document.getElementById("headerNotificationBell");
+const notificationCount = document.getElementById("headerNotificationCount");
+function updateNotificationBadge(count){
+ notificationCount.hidden = !count;
+ notificationCount.textContent = count > 99 ? "99+" : String(count);
+ notificationBell.setAttribute("aria-label",count ? "Уведомления: "+count+" непрочитанных" : "Уведомления");
+}
 const markRead = document.getElementById("markNotificationsRead");
 const deleteAllNotifications = document.getElementById("deleteAllNotifications");
 let notificationDeletion = null;
@@ -1878,6 +1887,7 @@ function clearNotifications(){
  notificationVersion++;
  notificationDeletion = null;
  notificationOpenVersion++;
+ updateNotificationBadge(0);
  notificationList.replaceChildren();
  notificationStatus.textContent = "";
  markRead.disabled = true;
@@ -1910,6 +1920,7 @@ async function loadNotifications(){
  notificationStatus.textContent = "";
  renderNotifications(notificationList,data,authors);
  const unread = data.filter((item) => !item.read_at).length;
+ updateNotificationBadge(unread);
  markRead.disabled = unread === 0;
  deleteAllNotifications.disabled = data.length === 0;
 }
@@ -2066,6 +2077,7 @@ async function showAccount(session){
   profileAvatar.removeAttribute("src");
  }
  updatePortalMode();
+ loadNotifications();
 }
 
 const roleSearch = document.getElementById("portalRoleSearch");
@@ -3379,6 +3391,9 @@ async function init(){
   }
  });
  setupWeeklyRulesEditor();
+ notificationBell.addEventListener("click",loadNotifications);
+ window.setInterval(() => { if (!document.hidden) loadNotifications(); },30000);
+ document.addEventListener("visibilitychange",() => { if (!document.hidden) loadNotifications(); });
  markRead.addEventListener("click",markNotificationsRead);
  deleteAllNotifications.addEventListener("click",deleteMyNotifications);
  window.setInterval(() => {
