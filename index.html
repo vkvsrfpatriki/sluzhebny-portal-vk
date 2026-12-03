@@ -270,7 +270,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .payrollName.action{font-size:inherit;text-align:left;white-space:normal;min-width:130px}
 .payrollItemReview{margin:12px 0}
 .payrollItemReview summary{cursor:pointer}
-#weeklyRulesForm td:first-child{width:42%}
+#weeklyRulesForm td:first-child{width:100px;white-space:nowrap}#weeklyRulesForm td:nth-child(2){width:38%}.ruleOrder{display:flex;gap:4px}.ruleOrder button{min-width:38px;min-height:38px;padding:5px}
 #weeklyRulesForm input[type="number"]{max-width:110px}
 .rulesActions{justify-content:space-between;margin-top:12px}
 .weeklyTopFilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:15px 0}
@@ -587,9 +587,9 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
    <label>Минимум за неделю<input name="minimum" type="number" min="0" max="1000000" step="1" required></label>
    <label>Норма за неделю<input name="target" type="number" min="0" max="1000000" step="1" required></label>
   </div>
-  <div class="rulesTableWrap"><table class="fakeTable"><thead><tr><th>Вид работы</th><th>Раздел</th><th>Баллы за раз</th><th>Доступ</th></tr></thead><tbody id="weeklyRuleRows"></tbody></table></div>
+  <p class="muted">Порядок выполненных работ: перемещай строки стрелками. В форме и PDF работы отображаются в этом порядке внутри каждого раздела.</p><div class="rulesTableWrap"><table class="fakeTable"><thead><tr><th>Порядок</th><th>Вид работы</th><th>Раздел</th><th>Баллы за раз</th><th>Доступ</th></tr></thead><tbody id="weeklyRuleRows"></tbody></table></div>
   <div class="row rulesActions">
-   <button id="addWeeklyRule" type="button" class="action secondary">Добавить работу</button>
+   <button id="addWeeklyRule" type="button" class="action secondary">Добавить работу</button><button id="resetWeeklyOrder" type="button" class="action secondary">Стандартный порядок</button>
    <button type="submit" class="action">Сохранить правила</button>
   </div>
  </form>
@@ -3215,6 +3215,25 @@ function weeklyRuleEditorRow(action){
  access.setAttribute("aria-label","Доступ по званию");
  access.replaceChildren(new Option("Все сотрудники","false"),new Option("Капитан и выше","true"));
  access.value = String(action.senior);
+ const order = document.createElement("div");
+ order.className = "ruleOrder";
+ for (const [direction,label] of [[-1,"↑"],[1,"↓"]]) {
+  const move = document.createElement("button");
+  move.type = "button";
+  move.className = "action secondary";
+  move.textContent = label;
+  move.setAttribute("aria-label",direction < 0 ? "Переместить выше" : "Переместить ниже");
+  move.onclick = () => {
+   if (!canAssignRoles()) return;
+   const sibling = direction < 0 ? row.previousElementSibling : row.nextElementSibling;
+   if (!sibling) return;
+   if (direction < 0) row.parentNode.insertBefore(row,sibling);
+   else row.parentNode.insertBefore(sibling,row);
+   move.focus();
+  };
+  order.append(move);
+ }
+ row.insertCell().append(order);
  for (const field of [title,group,rate,access]) row.insertCell().append(field);
  return row;
 }
@@ -3246,6 +3265,12 @@ function setupWeeklyRulesEditor(){
   status.textContent = "Отчётная неделя: "+formatBonusPeriod(start,end);
  };
  document.getElementById("portalOpenRules").onclick = open;
+ document.getElementById("resetWeeklyOrder").onclick = () => {
+  if (!canAssignRoles()) return;
+  const order = new Map(fallbackWeeklyActions.map((action,index) => [String(action.id),index]));
+  const sorted = Array.from(rows.rows).sort((a,b) => (order.get(a.dataset.id) ?? 999) - (order.get(b.dataset.id) ?? 999));
+  rows.append(...sorted);
+ };
  add.onclick = () => {
   if (!canAssignRoles() || rows.rows.length >= 150) return;
   const row = weeklyRuleEditorRow({id:crypto.randomUUID(),title:"",rate:0,category:0,senior:false});
