@@ -1821,6 +1821,7 @@ const notificationLabels = {
  weekly:"Новый отчёт",
  promotion:"Новый рапорт на повышение",
  role:"Тебе назначили роль на портале",
+ role_pending:"Новый сотрудник ожидает назначения роли",
  approved:"Твой отчёт одобрен",
  rejected:"Твой отчёт отклонён",
  weekly_reminder:"Напоминание: сдай еженедельный отчёт"
@@ -1848,7 +1849,7 @@ function renderNotifications(target, items, authors){
   const row = document.createElement("div");
   row.className = "notice";
   const label = document.createElement("span");
-  label.textContent = notificationLabels[item.kind];
+  label.textContent = notificationLabels[item.kind] || "Новое уведомление";
   if (!item.read_at) {
    const dot = document.createElement("span");
    dot.className = "dot";
@@ -1863,7 +1864,14 @@ function renderNotifications(target, items, authors){
    author.className = "noticeReportAuthor";
    author.textContent = authors.get(item.related_report_id) || "Автор не указан";
    open.append(label,author);
-   open.onclick = () => openNotificationReport(item);
+   open.onclick = () => openNotice(item);
+   row.append(open);
+  } else if (item.kind === "role_pending" || item.kind === "role") {
+   const open = document.createElement("button");
+   open.type = "button";
+   open.className = "action secondary noticeReportLink";
+   open.append(label);
+   open.onclick = () => openNotice(item);
    row.append(open);
   } else row.append(label);
   if (!isNewReportNotification(item) && (item.related_report_id || item.reminder_week)) {
@@ -1871,7 +1879,7 @@ function renderNotifications(target, items, authors){
    open.type = "button";
    open.className = "action secondary";
    open.textContent = item.reminder_week ? "Заполнить отчёт" : "Открыть отчёт";
-   open.onclick = () => openNotificationReport(item);
+   open.onclick = () => openNotice(item);
    row.append(" ",open);
   }
   const time = document.createElement("div");
@@ -4095,6 +4103,28 @@ async function openReportCorrection(item, row, button, user, feedback = null){
  } finally {
   buttons.forEach(button => {button.disabled = false;});
  }
+}
+async function openNotice(item){
+ const user = accountId;
+ if (!user || !accountRole) return;
+ if (!item.read_at) {
+  const {error} = await client.from("portal_notifications").update({read_at:new Date().toISOString()}).eq("recipient_id",user).eq("id",item.id);
+  if (user !== accountId) return;
+  if (!error) loadNotifications();
+ }
+ if (item.kind === "role_pending") {
+  if (!staffCommandRoles.includes(accountRole)) return;
+  staffView = "leadership";
+  updatePortalMode();
+  roleSearch.value = "";
+  document.getElementById("pendingRolesOnly").checked = true;
+  const loading = showAssignments();
+  go("portalLeadership");
+  await loading;
+  return;
+ }
+ if (item.kind === "role") {go("profile");return;}
+ return openNotificationReport(item);
 }
 async function openNotificationReport(item){
  const user = accountId;
