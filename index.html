@@ -1596,7 +1596,7 @@ const roles = {
  chief_of_staff:"Начальник штаба"
 };
 const roleOrder = Object.keys(roles);
-const staffCommandRoles = ["deputy_chief_of_staff","chief_of_staff"];
+const staffCommandRoles = ["commissioner","deputy_chief_of_staff","chief_of_staff"];
 const roleLevel = (role) => staffCommandRoles.includes(role) ? roleOrder.indexOf(staffCommandRoles[0]) : roleOrder.indexOf(role);
 const redirectTo = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/registration-preview/";
 const portalHome = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/";
@@ -1801,7 +1801,7 @@ async function loadStaffLeadership(){
   target.textContent = "Не удалось загрузить состав руководства.";
   return;
  }
- for (const role of ["chief_of_staff","deputy_chief_of_staff"]) {
+ for (const role of ["chief_of_staff","deputy_chief_of_staff","commissioner"]) {
   const names = data.filter((person) => person.staff_role === role).map((person) => person.display_name);
   for (const name of names.length ? names : ["Не назначен"]) {
    const card = document.createElement("article");
@@ -2122,7 +2122,7 @@ async function showAssignments(){
    const select = document.createElement("select");
    select.setAttribute("aria-label","Роль для "+account.discord_name);
    select.append(new Option("Выбери роль",""));
-   const available = setup ? staffCommandRoles : roleOrder;
+   const available = setup ? ["deputy_chief_of_staff","chief_of_staff"] : roleOrder;
    for (const key of available) select.append(new Option(roles[key],key));
    const button = document.createElement("button");
    button.type = "button";
@@ -2656,7 +2656,7 @@ async function loadWeeklyRoster(queue,version,filter){
     const directory = await client.rpc("portal_role_directory");
     if (version !== queue.version || !canAssignRoles()) return;
     if (directory.error) throw directory.error;
-    const eligible = new Set(directory.data.filter((person) => Object.hasOwn(roles,person.staff_role) && !staffCommandRoles.includes(person.staff_role)).map((person) => person.user_id));
+    const eligible = new Set(directory.data.filter((person) => Object.hasOwn(roles,person.staff_role) && !["deputy_chief_of_staff","chief_of_staff"].includes(person.staff_role)).map((person) => person.user_id));
     const recipients = missing.filter((person) => eligible.has(person.employee_id));
     if (!recipients.length) {queue.status.textContent = "Нет сотрудников для напоминания.";return;}
     if (!window.confirm("Отправить напоминание за "+formatBonusPeriod(start,end)+"?\n\n"+recipients.map((person) => person.employee_name+(person.employee_static ? " · "+person.employee_static : "")).join("\n"))) return;
