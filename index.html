@@ -2565,7 +2565,8 @@ function renderReviewEvidence(target, report, snapshot, legacy, pdfBody){
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.title = item.href;
-    link.textContent = "Открыть "+(index+1)+" · "+new URL(item.href).hostname;\n    if((occurrences.get(item.href)||[]).length>1){const mark=document.createElement("span");mark.textContent=" · Повтор ссылки";mark.style.color="#dfbf80";row.append(mark);}
+    link.textContent = "Открыть "+(index+1)+" · "+new URL(item.href).hostname;
+    if((occurrences.get(item.href)||[]).length>1){const mark=document.createElement("span");mark.textContent=" · Повтор ссылки";mark.style.color="#dfbf80";row.append(mark);}
     row.append(link);list.append(row);
    }
    group.append(summary,list);panel.append(group);
