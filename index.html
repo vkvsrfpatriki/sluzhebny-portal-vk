@@ -878,7 +878,7 @@ Object.entries(pages).forEach(([id,p]) => {
       <button type="button" id="reportPng" class="action secondary">Скачать PNG</button>
       <button type="button" class="action" data-submit-report="promotion">Отправить руководству</button>
       <p data-report-submit-status="promotion" class="muted" role="status"></p><button type="button" class="action secondary" data-my-reports="promotion">Мои отправки</button><div data-my-report-list="promotion"></div>
-      <button type="button" id="reportReset" class="action secondary">Обнулить достижения</button>
+      <button type="button" id="reportReset" class="action secondary">Обнулить достижения</button><button type="button" class="action secondary" data-draft-restore="promotion" hidden>Восстановить до обнуления</button><p class="reportDraftState" data-local-draft-status="promotion" role="status"></p>
       <p id="reportExportStatus" class="muted" role="status"></p>
      </div>
     </div>
@@ -958,7 +958,7 @@ Object.entries(pages).forEach(([id,p]) => {
       <button type="button" id="weeklyText" class="action secondary" aria-label="Скопировать текст отчёта для Discord">Скопировать текст отчёта</button>
       <button type="button" class="action" data-submit-report="weekly">Отправить руководству</button>
       <p data-report-submit-status="weekly" class="muted" role="status"></p><button type="button" class="action secondary" data-my-reports="weekly">Мои отправки</button><div data-my-report-list="weekly"></div>
-      <button type="button" id="weeklyReset" class="action secondary">Обнулить неделю</button>
+      <button type="button" id="weeklyReset" class="action secondary">Обнулить неделю</button><button type="button" class="action secondary" data-draft-restore="weekly" hidden>Восстановить до обнуления</button><p class="reportDraftState" data-local-draft-status="weekly" role="status"></p>
       <p class="muted" id="weeklyExportStatus" role="status"></p>
       <p class="muted" id="weeklyTextStatus" role="status"></p>
       <textarea id="weeklyTextFallback" aria-label="Текст отчёта для ручного копирования" rows="6" readonly hidden></textarea>
@@ -3947,7 +3947,7 @@ function resetWeeklyDraftSync(){
 }
 function storeWeeklyDraft(key,draft){
  weeklyDraftCache.set(key,draft);
- try {localStorage.setItem(key,JSON.stringify(draft));} catch {}
+ try {localStorage.setItem(key,JSON.stringify(draft));if(draftOwner&&key===draftKey("weekly"))draftLocalStatus("weekly","Черновик сохранён на устройстве · "+new Date().toLocaleTimeString("ru-RU"));} catch {if(draftOwner&&key===draftKey("weekly"))draftLocalStatus("weekly","Локальное сохранение недоступно. Проверьте облачный статус.");}
 }
 function markWeeklyCloud(scope,message){
  if (scope.key !== activeWeeklyDraftKey || scope.owner !== accountId) return;
@@ -4060,6 +4060,7 @@ function retryWeeklyDrafts(){
 }
 window.addEventListener("online",retryWeeklyDrafts);
 window.addEventListener("focus",retryWeeklyDrafts);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)retryWeeklyDrafts();else for(const scope of dirtyWeeklyScopes.values())syncWeeklyDraftCloud(scope);});
 window.setInterval(retryWeeklyDrafts,30000);
 function weeklyDraftPeriodKey(){
  const [currentWeek] = weeklyPeriod(weeklyToday(),0);
@@ -4105,6 +4106,16 @@ function captureReportDraft(kind, forSubmission = false){
  }));
  return {fields,entries};
 }
+function draftLocalStatus(kind,message){
+ const el=document.querySelector('[data-local-draft-status="'+kind+'"]');
+ if(el)el.textContent=message;
+ const button=document.querySelector('[data-draft-restore="'+kind+'"]');
+ if(button){try{button.hidden=!draftOwner||!localStorage.getItem(draftKey(kind)+".before-reset");}catch{button.hidden=true;}}
+}
+function backupBeforeReset(kind){
+ if(!draftOwner)return;
+ try{localStorage.setItem(draftKey(kind)+".before-reset",JSON.stringify({...captureReportDraft(kind),savedAt:new Date().toISOString()}));draftLocalStatus(kind,"Создана копия перед обнулением.");}catch{draftLocalStatus(kind,"Не удалось создать копию перед обнулением.");}
+}
 function saveReportDraft(kind, submitted = false){
  if (!draftOwner || (kind === "weekly" && !weeklyField("start").value)) return;
  const draft = captureReportDraft(kind);
@@ -4116,13 +4127,14 @@ function saveReportDraft(kind, submitted = false){
   rememberWeeklyDraftPeriod();
   renderHomeWeeklyPoints();
  } else {
-  try {localStorage.setItem(draftKey(kind),JSON.stringify(draft));} catch {}
+  try {localStorage.setItem(draftKey(kind),JSON.stringify(draft));draftLocalStatus(kind,"Черновик сохранён на устройстве · "+new Date().toLocaleTimeString("ru-RU"));} catch {draftLocalStatus(kind,"Не удалось сохранить черновик на устройстве.");}
  }
 }
 function restoreReportDraft(kind, fallback, skipCloud = false){
  clearReportValidation(kind);
  if (kind === "weekly") syncWeeklyRules();
  const draft = (draftOwner && readReportDraft(draftKey(kind))) || fallback;
+ draftLocalStatus(kind,draft?.savedAt?"Черновик восстановлен":"");
  for (const field of reportDraftFields(kind)) {
   const value = draft?.fields?.[field.dataset.weekField || field.dataset.reportField || field.id];
   if (field.type === "checkbox") field.checked = value ?? field.defaultChecked;
@@ -4502,6 +4514,8 @@ function setupReportDrafts(){
    setReportCorrection(kind,null);
    restoreReportDraft(kind);
   };
+  editor.addEventListener("click",event=>{if(event.target.closest(kind==="weekly"?"#weeklyReset":"#reportReset"))backupBeforeReset(kind);},true);
+  document.querySelector('[data-draft-restore="'+kind+'"]').onclick=()=>{if(!draftOwner||!window.confirm("Заменить текущий черновик копией до обнуления?"))return;try{const copy=JSON.parse(localStorage.getItem(draftKey(kind)+".before-reset"));if(!copy)return;if(kind==="weekly"){const scope=weeklyDraftScope();if(!scope)return;stageWeeklyDraft(scope,copy);}else localStorage.setItem(draftKey(kind),JSON.stringify(copy));restoreReportDraft(kind,undefined,true);draftLocalStatus(kind,"Черновик восстановлен из копии.");}catch{draftLocalStatus(kind,"Не удалось восстановить копию.");}};
   editor.addEventListener("input",(event) => {
    if (reportValidationFields.get(kind) === event.target) clearReportValidation(kind);
    if (kind === "weekly" && event.target === weeklyField("start")) {
