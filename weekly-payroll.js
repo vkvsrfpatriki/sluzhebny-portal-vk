@@ -524,7 +524,19 @@ export function renderItemReview(container,items,review,save) {
   note.maxLength = 500;
   note.value = decision?.note || '';
   note.setAttribute('aria-label','Комментарий — '+item.title);
-  rowOf(rows.body,[item.title,item.count,save ? count : count.value,save ? note : note.value]);
+  const choices=node('div');
+  if(save){
+   const accept=node('button','✓ Принять','action secondary'),reject=node('button','✕ Отклонить','action secondary');
+   accept.type=reject.type='button';
+   accept.onclick=()=>{count.value=item.count;note.value='';};
+   reject.onclick=()=>{count.value=0;note.focus();};
+   const reasons=node('select');
+   reasons.append(new Option('Причина отказа…',''),...['Недостаточно доказательств','Некорректная ссылка','Работа не соответствует критерию','Повторное доказательство'].map(x=>new Option(x,x)));
+   reasons.onchange=()=>{if(reasons.value)note.value=reasons.value;};
+   choices.append(count,accept,reject);
+   const comments=node('div');comments.append(note,reasons);
+   rowOf(rows.body,[item.title,item.count,choices,comments]);
+  }else rowOf(rows.body,[item.title,item.count,count.value,note.value]);
   return {count,note};
  });
  form.append(rows.wrap);
@@ -544,5 +556,6 @@ export function renderItemReview(container,items,review,save) {
   };
  }
  detail.append(form);
+ if(save)detail.open=true;
  container.append(detail);
 }
