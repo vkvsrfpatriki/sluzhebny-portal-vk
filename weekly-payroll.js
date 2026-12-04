@@ -553,6 +553,7 @@ export function renderItemReview(container,items,review,save) {
   refresh();
   form.onsubmit = async event => {
    event.preventDefault();
+   if(fields.some(({count,note},i)=>count.valueAsNumber<Number(items[i].count)&&!note.value.trim())){message.textContent='Укажите причину для каждой отклонённой или частично принятой работы.';return;}
    if (!window.confirm('Одобрить отчёт с указанными количествами?')) return;
    submit.disabled = true;
    try {await save(fields.map(({count,note}) => ({count:count.valueAsNumber,note:note.value.trim()})));}
