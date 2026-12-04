@@ -528,8 +528,8 @@ export function renderItemReview(container,items,review,save) {
   if(save){
    const accept=node('button','✓ Принять','action secondary'),reject=node('button','✕ Отклонить','action secondary');
    accept.type=reject.type='button';
-   accept.onclick=()=>{count.value=item.count;note.value='';};
-   reject.onclick=()=>{count.value=0;note.focus();};
+   accept.onclick=()=>{count.value=item.count;note.value='';count.dispatchEvent(new Event('input',{bubbles:true}));};
+   reject.onclick=()=>{count.value=0;count.dispatchEvent(new Event('input',{bubbles:true}));note.focus();};
    const reasons=node('select');
    reasons.append(new Option('Причина отказа…',''),...['Недостаточно доказательств','Некорректная ссылка','Работа не соответствует критерию','Повторное доказательство'].map(x=>new Option(x,x)));
    reasons.onchange=()=>{if(reasons.value)note.value=reasons.value;};
@@ -545,7 +545,12 @@ export function renderItemReview(container,items,review,save) {
   submit.type = 'submit';
   const message = node('p',null,'muted');
   message.setAttribute('role','status');
-  form.append(submit,message);
+  const preview=node('p',null,'muted');
+  preview.setAttribute('aria-live','polite');
+  const refresh=()=>{const valid=fields.every(({count})=>count.validity.valid&&Number.isInteger(count.valueAsNumber));preview.textContent=valid?'Будет зачтено: '+items.reduce((sum,item,i)=>sum+(Number(item.count)>0?Math.trunc(Number(item.points)*fields[i].count.valueAsNumber/Number(item.count)):0),0)+' баллов':'Проверьте количество принятых работ';submit.disabled=!valid;};
+  form.addEventListener('input',refresh);
+  form.append(preview,submit,message);
+  refresh();
   form.onsubmit = async event => {
    event.preventDefault();
    if (!window.confirm('Одобрить отчёт с указанными количествами?')) return;
