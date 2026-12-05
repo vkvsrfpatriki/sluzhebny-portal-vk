@@ -115,6 +115,21 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
   row.fundTotal = row.base + row.award + row.senior + row.add + row.individual;
   row.total = row.fundTotal + row.budget;
  }
+ // Round final payouts, preserving external budget amounts and the fund ceiling.
+ const rounded = rows.map(row => ({row, target: Math.max(0,Math.round(row.total/1000)*1000-row.budget)}));
+ for (const entry of rounded) {
+  if(entry.row.cap && entry.target>entry.row.cap && entry.target>entry.row.fundTotal) entry.target=entry.row.fundTotal;
+ }
+ let roundedSpent=rounded.reduce((n,e)=>n+e.target,0);
+ for (const e of [...rounded].sort((a,b)=>(b.target-b.row.fundTotal)-(a.target-a.row.fundTotal))) {
+  if(roundedSpent<=fund)break;
+  if(e.target>e.row.fundTotal && e.target>=1000){e.target-=1000;roundedSpent-=1000;}
+ }
+ if(roundedSpent<=fund && sum(rows,'fundTotal')<=fund) for(const {row,target} of rounded){
+  row.rounding=target-row.fundTotal;
+  row.fundTotal=target;
+  row.total=target+row.budget;
+ }
  const spent = sum(rows,'fundTotal');
  return {rows,base,individual,spent,remaining:fund-spent,other:sum(rows,'budget')};
 }
