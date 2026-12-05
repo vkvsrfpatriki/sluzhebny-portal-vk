@@ -567,7 +567,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <div class="shell" hidden>
 <header class="top portalTop">
  <div class="portalTopInner">
- <a class="brand homeBrand" href="./" data-go="rating"><span class="emblem" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span><h1>Военный Комиссариат</h1></a>
+ <a class="brand homeBrand" href="./" data-go="home"><span class="emblem" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span><h1>Военный Комиссариат</h1></a>
  <div class="topright">
   <div class="role" id="roleLabel" aria-live="polite">Сотрудник</div>
   <div id="portalStaffMode" class="headerMode" role="group" aria-label="Режим просмотра портала" hidden>
@@ -1068,6 +1068,8 @@ Object.entries(pages).forEach(([id,p]) => {
 });
 const portalPages = new Set(["reports","rating","profile","notifications","portalReportsQueue","portalLeadership","portalRules","portalPayroll","vkRoster","vkStaffProfile","vkHQ","vkManualWork"]);
 function go(id) {
+ const manualNav=document.getElementById("vkManualOpen");
+ if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
  const page = ["home","reports","portalReportsQueue"].includes(id) ? "rating" : id;
  if (!portalPages.has(page)) return;
  const entry = document.querySelector('#weeklyAdministration [data-page="'+page+'"]');
@@ -2170,6 +2172,7 @@ async function showAccount(session){
   profileAvatar.removeAttribute("src");
  }
  updatePortalMode();
+ if(canAssignRoles() && !document.querySelector("main .page.active:not(#reports):not(#rating)")) go("home");
  loadNotifications();
 }
 
@@ -2241,7 +2244,7 @@ async function showAssignments(){
      const {data} = await client.auth.getSession();
      if (version !== stateVersion) return;
      await showAccount(data.session);
-     go("reports");
+     go("home");
      document.getElementById("portalSessionStatus").textContent = "Роль «"+roles[selectedRole]+"» выдана.";
      return;
     }
