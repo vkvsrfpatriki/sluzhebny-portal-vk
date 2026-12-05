@@ -448,7 +448,12 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   }
   const controls = node('div',null,'row');
   const list = () => [['Имя Фамилия','Статик','Сумма премии'],...calculation.rows.map(row => [row.person.name,row.person.static,row.total])];
-  controls.append(save,button('Скачать ведомость CSV',() => csv(list(),week)),
+  controls.append(save,button('Копировать ведомость',async () => {
+    const value = list().slice(1).map(row => row.join(' | ')).join('\n');
+    if (!value) {notice.textContent = 'Нет сотрудников для копирования.';return;}
+    try {await navigator.clipboard.writeText(value);notice.textContent = 'Ведомость скопирована.';}
+    catch {const field=node('textarea');field.value=value;field.readOnly=true;controls.append(field);field.select();notice.textContent='Выделенный список можно скопировать вручную.';}
+   }),button('Скачать ведомость CSV',() => csv(list(),week)),
    button('Скачать список TXT',() => {
     const lines = list().slice(1).map(row => row.join(' | '));
     download(lines.join('\n'),'vedomost-'+week+'.txt','text/plain;charset=utf-8');
