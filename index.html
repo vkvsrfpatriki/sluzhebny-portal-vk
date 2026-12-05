@@ -1078,7 +1078,7 @@ const portalPages = new Set(["reports","rating","profile","notifications","porta
 function go(id) {
  const manualNav=document.getElementById("vkRosterOpen");
  if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
- const page = ["home","reports","portalReportsQueue"].includes(id) ? "rating" : id;
+ const page = id==="home" ? (manualNav && !manualNav.hidden ? "vkRoster" : "rating") : ["reports","portalReportsQueue"].includes(id) ? "rating" : id;
  if (!portalPages.has(page)) return;
  const entry = document.querySelector('#weeklyAdministration [data-page="'+page+'"]');
  if (entry && (entry.hidden || entry.parentElement.hidden)) return;
@@ -1695,7 +1695,7 @@ let stateVersion = 0;
 let accountRole = null;
 let accountId = null;
 let firstChiefSetup = false;
-let staffView = "leadership";
+let staffView = "leadership"; let initialRosterUser=null;
 const staffModeSwitch = document.getElementById("portalStaffMode");
 const reportQueuePanels = {
  weekly: document.getElementById("portalReportsQueue"),
@@ -2180,7 +2180,7 @@ async function showAccount(session){
   profileAvatar.removeAttribute("src");
  }
  updatePortalMode();
- if(canAssignRoles() && !document.querySelector("main .page.active:not(#reports):not(#rating)")) go("home");
+ if(canAssignRoles() && initialRosterUser!==session.user.id){initialRosterUser=session.user.id;document.getElementById("vkRosterOpen").click();}
  loadNotifications();
 }
 
