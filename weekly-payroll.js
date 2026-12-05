@@ -74,7 +74,7 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
   const role = Object.hasOwn(cfg.positions,extra.position) ? extra.position : person.role;
   const salary = cfg.positions[role];
   const late = !!person.submitted && Date.parse(person.submitted) > deadline;
-  const eligible = !!person.approvedId && Date.parse(person.approvedAt) <= deadline && !!salary;
+  const eligible = !!salary && (person.manual ? person.items?.some(item => item.count > 0) : !!person.approvedId && Date.parse(person.approvedAt) <= deadline);
   let actions = 0;
   let actionPay = 0;
   const counts = new Map();
