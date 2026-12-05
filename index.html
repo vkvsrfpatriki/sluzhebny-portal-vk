@@ -2362,16 +2362,18 @@ function renderReportBody(target, body){
 
 const reviewLabels = {pending:"На проверке",approved:"Одобрен",rejected:"Отклонён"};
 let weeklyTopVersion = 0;
+const isCommissionerPosition=value=>/^(?:военный\s+)?комиссар(?:\s+(?:вк|военного комиссариата))?$/iu.test(String(value||"").trim());
 async function exportWeeklyTop(data,period,category,start,version){
  const status=document.getElementById("weeklyTopExportStatus"),button=document.getElementById("weeklyTopDownload");
  button.disabled=true;status.textContent="Создание изображения…";
  try{
- const directory=await client.from("portal_manual_staff").select("id,full_name,service_status");
+ const directory=await client.from("portal_manual_staff").select("id,full_name,service_status,position");
  if(version!==weeklyTopVersion||!accountRole)return;
  if(directory.error)throw Error("Нет доступа к полному списку сотрудников.");
  const normalize=x=>String(x||"").trim().toLocaleLowerCase("ru");
- const rows=data.map(x=>({name:String(x.name),score:Number(category==="overall"?x.points:x.total)||0}));
- for(const p of directory.data||[]){if(p.service_status!=="dismissed"&&!rows.some(x=>normalize(x.name)===normalize(p.full_name)))rows.push({name:p.full_name,score:0});}
+ const excluded=new Set((directory.data||[]).filter(p=>isCommissionerPosition(p.position)).map(p=>normalize(p.full_name)));
+ const rows=data.filter(x=>!excluded.has(normalize(x.name))&&!isCommissionerPosition(x.position)).map(x=>({name:String(x.name),score:Number(category==="overall"?x.points:x.total)||0}));
+ for(const p of directory.data||[]){if(p.service_status!=="dismissed"&&!isCommissionerPosition(p.position)&&!rows.some(x=>normalize(x.name)===normalize(p.full_name)))rows.push({name:p.full_name,score:0});}
  rows.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"ru"));
  if(!rows.length)throw Error("Нет сотрудников для выгрузки.");
  const w=1200,h=660+rows.length*76,c=document.createElement("canvas");c.width=w;c.height=h;
@@ -2412,8 +2414,10 @@ async function loadWeeklyTop(){
  const [start,end] = selectedDate ? weeklyPeriod(selectedDate,0) : weeklyPeriod(weeklyToday(),offset);
  status.textContent = "Загрузка…";
  const args = {start_date:start,end_date:end};
- const {data,error} = overall ? await client.rpc("portal_weekly_leaderboard",args)
-  : await client.rpc("portal_weekly_category_leaderboard",{...args,category});
+ const [{data:rawData,error},directory] = await Promise.all([overall ? client.rpc("portal_weekly_leaderboard",args) : client.rpc("portal_weekly_category_leaderboard",{...args,category}),client.from("portal_manual_staff").select("full_name,position")]);
+ const normalizeName=x=>String(x||"").trim().toLocaleLowerCase("ru");
+ const excludedNames=new Set((directory.data||[]).filter(p=>isCommissionerPosition(p.position)).map(p=>normalizeName(p.full_name)));
+ const data=(rawData||[]).filter(x=>!isCommissionerPosition(x.position)&&!excludedNames.has(normalizeName(x.name))).map((x,i)=>({...x,place:i+1}));
  if (version !== weeklyTopVersion || !accountRole) return;
  const period = [start,end].map(date=>date.split("-").reverse().join(".")).join(" — ");
  if(!error){download.disabled=false;download.onclick=()=>exportWeeklyTop(data||[],period,category,start,version);}
