@@ -369,7 +369,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    });
   });
   const pendingInTime = data.people.some(person => person.status === 'pending' && Date.parse(person.submitted) <= deadlineTimestamp);
-  groups.append(labeled('Статус',filter),labeled('Адресат',recipients),labeled('Поиск',search),allActions.label);
+  groups.append(labeled('Статус',filter),labeled('Адресат',recipients),labeled('Поиск',search));
   let calculation;
   for (const p of data.people) {
    const extra = settings.adjustments[p.id] || zeroAdjustments;
@@ -397,23 +397,20 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     return (!filter.value || state === filter.value) && (!recipients.value || recipientFor(row.person) === recipients.value) &&
      [row.person.name,row.person.static].some(value => value?.toLocaleLowerCase('ru').includes(query));
    });
-   const used = new Map();
-   for (const row of calculation.rows) for (const [id,count] of row.counts) if (count) used.set(id,id.startsWith('legacy:') ? id.slice(7) : id);
-   const actions = catalog.actions.filter(action => allActions.input.checked || used.has(String(action.id)));
-   const knownIds = new Set(catalog.actions.map(action => String(action.id)));
-   const columns = [...actions,...[...used].filter(([id]) => !knownIds.has(id)).map(([id,title]) => ({id,title}))];
-   const roster = table(['Сотрудник','Статус','Роль','Кому','Баллы','План','Оклад','За действия','Вычет','Доля фонда','Награда','Премия СС','Индивидуально','Участие в остатке','Из бюджета','Итого',...columns.map(col => col.title)]);
-   for (const row of rows) {
-    const p = row.person;
-    const label = p.name + (p.static ? ' · '+p.static : '');
-    const name = button(label,() => edit(row));
-    name.classList.add('payrollName');
-    const plan = row.eligible ? {normal:'Норма',min:'Минимум',zero:'Не выполнен'}[row.level]+' · '+row.actions : '—';
-    rowOf(roster.body,[name,statuses[row.late ? 'late' : p.status || 'missing'],positions[row.role] || '—',recipientFor(p),row.points,plan,
-     ...[row.fixed,row.actionPay,row.deduction,row.add,row.award,row.senior,row.individual].map(format),row.participates ? "Да" : "Нет",format(row.budget),format(row.total),
-     ...columns.map(col => row.counts.get(String(col.id)) || '—')]);
+   rows.sort((a,b)=>b.total-a.total||String(a.person.name).localeCompare(String(b.person.name),'ru'));
+   const roster=node('div',null,'bonusSimpleList');
+   roster.append(node('h3','Ведомость премий'));
+   for(const row of rows){
+    const p=row.person;
+    const line=node('div',null,'bonusSimpleRow');
+    const person=node('div');
+    const name=button(p.name,()=>edit(row));
+    name.style.cssText='text-align:left;padding:0;border:0;background:transparent;color:inherit;font-weight:700;white-space:normal';
+    person.append(name,node('small','Статик: '+(p.static||'—')));
+    line.append(person,node('b',format(row.total)+' ₽'));
+    roster.append(line);
    }
-   output.replaceChildren(rows.length ? roster.wrap : node('p','Сотрудники не найдены.'));
+   output.replaceChildren(rows.length?roster:node('p','Сотрудники не найдены.'));
    save.disabled = !fund.validity.valid || calculation.remaining < 0 || !!individualRows.querySelector('input:invalid');
    summary.textContent = 'Индивидуальные премии '+format(calculation.individual)+' · Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
    const remainder = Math.max(0,calculation.remaining);
@@ -462,7 +459,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    edit.scrollIntoView({block:'nearest'});
   }
   const controls = node('div',null,'row');
-  const list = () => [['Имя Фамилия','Статик','Сумма премии'],...calculation.rows.map(row => [row.person.name,row.person.static,row.total])];
+  const list = () => [['Имя Фамилия','Статик','Сумма премии'],...[...calculation.rows].sort((a,b)=>b.total-a.total||String(a.person.name).localeCompare(String(b.person.name),"ru")).map(row => [row.person.name,row.person.static,row.total])];
   controls.append(save,button('Копировать ведомость',async () => {
     const value = list().slice(1).map(row => row.join(' | ')).join('\n');
     if (!value) {notice.textContent = 'Нет сотрудников для копирования.';return;}
