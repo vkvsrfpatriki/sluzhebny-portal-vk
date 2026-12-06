@@ -603,6 +603,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  
  
 </div>
+<button type="button" data-page="vkMemo"><span class="ico">▣</span>ПАМЯТКА</button>
 </nav></aside>
 <main>
 <div class="row portalSession">
@@ -684,6 +685,12 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  <p id="payrollStatus" role="status"></p><div id="payrollWorkspace"></div>
 </section>
 <div id="otherPages"></div>
+<section id="vkMemo" class="page panel">
+<style>#vkMemo .memoCard{max-width:760px;padding:clamp(16px,3vw,28px);background:var(--panel2);border:1px solid var(--line);border-radius:14px;margin-top:16px}#vkMemo summary{cursor:pointer;font-weight:700;font-size:18px;color:var(--text)}#vkMemo label{display:grid;gap:8px;margin:22px 0 16px;color:var(--muted)}#vkMemo select{width:100%;padding:12px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit}#vkMemo .memoResult{padding:18px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:grid;gap:8px}#vkMemo .memoResult strong{font-size:clamp(20px,4vw,28px);color:var(--gold)}#vkMemo .memoCaption{font-size:12px;color:var(--muted)}</style>
+<h2>ПАМЯТКА</h2><p class="muted">Справочная информация для сотрудников комиссариата</p>
+<details class="memoCard" open><summary>Переводы в ВСРФ</summary><label for="memoOrigin">Из какого ведомства переводится военнослужащий?
+<select id="memoOrigin"><option value="">Выберите ведомство</option><option value="МВД">МВД — Министерство внутренних дел</option><option value="МЮ">МЮ — Министерство юстиции</option><option value="ФСБ">ФСБ — Федеральная служба безопасности</option><option value="ФСО">ФСО — Федеральная служба охраны</option></select></label>
+<div class="memoResult" aria-live="polite"><span class="memoCaption">УСЛОВИЯ ПЕРЕВОДА В МО</span><span id="memoRoute">Выберите ведомство</span><strong id="memoCondition">—</strong></div></details></section>
 </main></div></div>
 <footer class="footer portalDisclaimer"><p>Настоящий сайт является неофициальным фанатским ресурсом игрового проекта RMRP и создан исключительно в развлекательных целях для ролевой игры. Сайт не имеет отношения к Военному Комиссариату Министерства обороны Российской Федерации и иным государственным органам Российской Федерации и не является официальным источником информации. Все названия, звания, документы и события вымышлены в рамках игры; возможные совпадения случайны.</p></footer>
 <script>
@@ -1074,7 +1081,7 @@ Object.entries(pages).forEach(([id,p]) => {
  }
  host.appendChild(section);
 });
-const portalPages = new Set(["reports","rating","profile","notifications","portalReportsQueue","portalLeadership","portalRules","portalPayroll","vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary"]);
+const portalPages = new Set(["reports","rating","profile","notifications","portalReportsQueue","portalLeadership","portalRules","portalPayroll","vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary","vkMemo"]);
 function go(id) {
  const manualNav=document.getElementById("vkRosterOpen");
  if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
@@ -1095,6 +1102,7 @@ function go(id) {
  window.scrollTo({top:0, behavior:"smooth"});
 }
 window.go = go;
+document.getElementById("memoOrigin").addEventListener("change",function(){const origin=this.value;const conditions={"МВД":"По военному билету","МЮ":"По военному билету","ФСБ":"−2 звания","ФСО":"−2 звания"};document.getElementById("memoRoute").textContent=origin?origin+" → МО":"Выберите ведомство";document.getElementById("memoCondition").textContent=conditions[origin]||"—";});
 document.addEventListener("click", event => {
  const promoTab = event.target.closest("[data-promo-tab]");
  if (promoTab) {
