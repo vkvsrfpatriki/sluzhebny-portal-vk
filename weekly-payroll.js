@@ -145,15 +145,18 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
  const weights=rows.map(row=>row.participates?Math.max(0,Math.trunc(row.points)):0);
  const weight=weights.reduce((a,b)=>a+b,0);
  const available=Math.max(0,left);
- const pool=Math.floor(available*0.9);
- const prizes=[Math.floor(available*0.05),Math.floor(available/30),available-pool-Math.floor(available*0.05)-Math.floor(available/30)];
+ const pool=available*0.9;
+ const prizes=[available*0.05,available/30,available/60];
  const ranked=weights.map((w,i)=>({w,i})).filter(x=>x.w>0).sort((a,b)=>b.w-a.w);
  const top=weights.map(()=>0);
- for(let j=0;j<ranked.length&&j<3;){let k=j+1;while(k<ranked.length&&ranked[k].w===ranked[j].w)k++;const reward=prizes.slice(j,Math.min(k,3)).reduce((a,b)=>a+b,0);for(let n=j;n<k;n++)top[ranked[n].i]=Math.floor(reward/(k-j));j=k;}
- const shares=weights.map(w=>weight?Number(BigInt(pool)*BigInt(w)/BigInt(weight)):0);
- for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i]+top[i];const gross=row.individual+row.award+row.senior+row.add;row.fundTotal=Math.floor(gross/1000)*1000;row.total=row.fundTotal+row.budget;}
+ for(let j=0;j<ranked.length&&j<3;){let k=j+1;while(k<ranked.length&&ranked[k].w===ranked[j].w)k++;const reward=prizes.slice(j,Math.min(k,3)).reduce((a,b)=>a+b,0);for(let n=j;n<k;n++)top[ranked[n].i]=reward/(k-j);j=k;}
+ const unused=available-pool-top.reduce((a,b)=>a+b,0);
+ const shares=weights.map(w=>weight?(pool+unused)*w/weight:0);
+ const gross=rows.map((row,i)=>row.individual+awards[i]+senior[i]+shares[i]+top[i]);
+ for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i]+top[i];row.budget=0;row.fundTotal=Math.floor(gross[i]/1000)*1000;row.total=row.fundTotal;}
+ if(weight&&individual<=fund){let rest=fund-sum(rows,'fundTotal');const order=rows.map((row,i)=>({i,r:gross[i]-row.fundTotal})).filter(x=>gross[x.i]>0).sort((a,b)=>b.r-a.r||weights[b.i]-weights[a.i]||a.i-b.i);for(const x of order){if(rest<1000)break;rows[x.i].fundTotal+=1000;rows[x.i].total+=1000;rest-=1000;}}
  const spent=sum(rows,'fundTotal');
- return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?pool/weight:0,pointWeight:weight};
+ return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?(pool+unused)/weight:0,pointWeight:weight};
 
 }
 
@@ -439,9 +442,10 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    summary.textContent = 'Индивидуальные премии '+format(calculation.individual)+' · Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
    const remainder = Math.max(0,calculation.remaining);
    const transferable = !!weekData && Date.now() > deadlineTimestamp && !pendingInTime;
-   transfer.hidden = !transferable || (data.transfer ?? 0) === remainder;
+   transfer.hidden = week >= '2026-11-30' || !transferable || (data.transfer ?? 0) === remainder;
    transfer.disabled = dirty;
    transfer.textContent = data.transfer == null ? 'Перенести остаток в бюджет штаба' : 'Обновить перенос остатка';
+   balance.hidden = week >= '2026-11-30';
    balance.textContent = 'Баланс бюджета штаба: '+format(data.balance ?? 0);
    if (data.transfer != null) balance.textContent += ' · Перенесено за эту неделю: '+format(data.transfer);
    if (data.transfer != null && data.transfer !== remainder) balance.textContent += ' · Ведомость изменилась после переноса';
@@ -460,7 +464,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    const award = numberInput(extra.award,cfg.awardMax);
    const senior = numberInput(extra.senior,cfg.seniorMax);
    const budget = numberInput(extra.budget);
-   edit.append(labeled('Роль для расчёта этой недели',role),labeled('Награда из фонда',award),labeled('Премия старшего состава',senior),labeled('Награда из отдельного бюджета',budget));
+   edit.append(labeled('Роль для расчёта этой недели',role),labeled('Награда из фонда',award),labeled('Премия старшего состава',senior),...(week < '2026-11-30' ? [labeled('Награда из отдельного бюджета',budget)] : []));
    const missing = row.eligible && row.level !== 'normal'
     ? 'До нормы: '+Math.max(0,cfg.pointTarget-row.points)+' баллов, '+Math.max(0,cfg.actionTarget-row.actions)+' действий.'
     : '';
@@ -507,6 +511,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   form.addEventListener('submit',async event => {
    event.preventDefault();
    if (!allowed()) return;
+   if(week >= '2026-11-30' && (fund.valueAsNumber%1000!==0 || (fund.valueAsNumber>0 && calculation.pointWeight===0))){notice.textContent='Для полного распределения нужен фонд, кратный 1000, и участники с баллами.';return;}
    if (!fund.validity.valid || individualRows.querySelector('input:invalid') || calculation.remaining < 0) {notice.textContent = 'Проверь суммы: фонд не должен быть превышен.';return;}
    if (editor.childElementCount) {notice.textContent = 'Примени или закрой открытое изменение сотрудника.';return;}
    if (settings.fund && (settings.fund < cfg.fundMin || settings.fund > cfg.fundMax)) {
