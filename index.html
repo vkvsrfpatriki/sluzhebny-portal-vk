@@ -1014,7 +1014,7 @@ Object.entries(pages).forEach(([id,p]) => {
    <button type="button" id="bonusCopy" class="action secondary" hidden>Скопировать ведомость</button>
    <button type="button" class="action secondary" id="bonusSave" disabled>Сохранить ведомость</button>
    <button type="button" class="action secondary" id="bonusLoad">Показать сохранённую</button>
-   <pre id="bonusSaved" class="portalReportBody"></pre>
+   <div id="bonusSaved" class="bonusSimpleList"></div>
    <div id="bonusReportPreview"></div>
   </div>`;
  } else if (id === "training") {
@@ -3813,7 +3813,16 @@ async function savedBonusStatement(save){
  if (version !== bonusRequest || !canAssignRoles()) return;
  if (error) {bonusStatus.textContent = "Не удалось выполнить операцию с ведомостью.";return;}
  if (save) bonusStatus.textContent = "Ведомость сохранена.";
- else document.getElementById("bonusSaved").textContent = data?.statement || "За эту неделю сохранённой ведомости нет.";
+ else {
+ const box=document.getElementById("bonusSaved");box.replaceChildren();
+ if(!data?.statement){box.textContent="За эту неделю сохранённой ведомости нет.";return;}
+ const rows=data.statement.split("\n").map(line=>line.split("|").map(v=>v.trim())).filter(v=>v.length===3);
+ if(!rows.length){box.textContent=data.statement;return;}
+ const numeric=v=>Number(v.replace(/[^0-9]/g,""));
+ rows.sort((a,b)=>numeric(b[2])-numeric(a[2]));
+ const heading=document.createElement("h3");heading.textContent="Сохранённая ведомость премий";box.append(heading);
+ for(const [name,id,sum] of rows){const row=document.createElement("div");row.className="bonusSimpleRow";const person=document.createElement("div");const title=document.createElement("strong");title.textContent=name;const stat=document.createElement("small");stat.textContent="Статик: "+id;person.append(title,stat);const amount=document.createElement("b");amount.textContent=sum+" ₽";row.append(person,amount);box.append(row);}
+ }
 }
 async function copyBonusStatement(){
  if (!canAssignRoles() || !bonusStatement) return;
