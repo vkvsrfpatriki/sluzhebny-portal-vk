@@ -97,6 +97,8 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
    requestedSenior:eligible && role === 'senior_staff' ? Math.min(extra.senior,cfg.seniorMax) : 0,
    cap:salary?.cap || 0,budget:extra.budget,individual:extra.individual || 0,participates:extra.participates !== false};
  });
+ // Preserve historical calculation before the new points-based week.
+ if(week < '2026-11-30'){
  const base = sum(rows,'base');
  const individual = sum(rows,'individual');
  let left = fund - base - individual;
@@ -132,6 +134,23 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
  }
  const spent = sum(rows,'fundTotal');
  return {rows,base,individual,spent,remaining:fund-spent,other:sum(rows,'budget')};
+ }
+ for(const row of rows){row.fixed=0;row.actionPay=0;row.deduction=0;row.base=0;}
+ const individual=sum(rows,'individual');
+ let left=fund-individual;
+ const awards=share(rows.map(row=>row.requestedAward),left);
+ left-=awards.reduce((a,b)=>a+b,0);
+ const senior=share(rows.map(row=>row.requestedSenior),left);
+ left-=senior.reduce((a,b)=>a+b,0);
+ const weights=rows.map(row=>row.participates?Math.max(0,Math.trunc(row.points)):0);
+ const weight=weights.reduce((a,b)=>a+b,0);
+ const pool=Math.max(0,left);
+ const shares=weights.map(w=>weight?Number(BigInt(pool)*BigInt(w)/BigInt(weight)):0);
+ if(weight){let rest=pool-shares.reduce((a,b)=>a+b,0);const order=weights.map((w,i)=>({i,r:BigInt(pool)*BigInt(w)%BigInt(weight)})).filter(x=>weights[x.i]>0).sort((a,b)=>a.r>b.r?-1:a.r<b.r?1:weights[b.i]-weights[a.i]||a.i-b.i);for(const x of order){if(rest<=0)break;shares[x.i]++;rest--;}}
+ for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i];row.fundTotal=row.individual+row.award+row.senior+row.add;row.total=row.fundTotal+row.budget;}
+ const spent=sum(rows,'fundTotal');
+ return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?pool/weight:0,pointWeight:weight};
+
 }
 
 function node(tag,text,className) {
@@ -338,7 +357,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
  const individualPanel = node('details');
  individualPanel.open = true;
  individualPanel.append(node('summary','Индивидуальные премии из общего фонда'));
- individualPanel.append(node('p','Суммы резервируются до распределения остатка. Снятая галочка исключает только долю остатка; оклад и заработанные выплаты сохраняются.','muted'));
+ individualPanel.append(node('p','Суммы резервируются до распределения остатка. Снятая галочка исключает только долю остатка; индивидуальные выплаты сохраняются.','muted'));
  const individualRows = node('div');
  individualPanel.append(individualRows);
   const save = node('button','Сохранить фонд и выплаты','action');
@@ -358,6 +377,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const balance = node('p',null,'muted');
   const transfer = button('Перенести остаток в бюджет штаба',async () => {
    if (!allowed() || dirty) return;
+   if(calculation.pointValue!==undefined)summary.textContent='Баллов к распределению: '+format(calculation.pointWeight)+' · За 1 балл: '+calculation.pointValue.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽ · '+summary.textContent;
    const remainder = Math.max(0,calculation.remaining);
    if (!window.confirm('Записать в бюджет штаба остаток '+format(remainder)+' за эту неделю?')) return;
    await update(transfer,async () => {
@@ -406,7 +426,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     const person=node('div');
     const name=button(p.name,()=>edit(row));
     name.style.cssText='text-align:left;padding:0;border:0;background:transparent;color:inherit;font-weight:700;white-space:normal';
-    person.append(name,node('small','Статик: '+(p.static||'—')));
+    person.append(name,node('small','Статик: '+(p.static||'—')+' · '+row.points+' балл.'));
     line.append(person,node('b',format(row.total)+' ₽'));
     roster.append(line);
    }
