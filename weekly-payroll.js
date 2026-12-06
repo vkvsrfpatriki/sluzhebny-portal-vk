@@ -153,10 +153,14 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
  const unused=available-pool-top.reduce((a,b)=>a+b,0);
  const shares=weights.map(w=>weight?(pool+unused)*w/weight:0);
  const gross=rows.map((row,i)=>row.individual+awards[i]+senior[i]+shares[i]+top[i]);
+ const min=Math.max(0,Math.ceil((cfg.payoutMinimum??100000)/1000)*1000);
+ const active=weights.map((w,i)=>w>0?i:-1).filter(i=>i>=0);
+ const minimumImpossible=active.length*min>fund || active.reduce((n,i)=>n+Math.max(0,min-gross[i]),0)>active.reduce((n,i)=>n+Math.max(0,gross[i]-min),0)+0.00001;
+ if(!minimumImpossible){const need=active.reduce((n,i)=>n+Math.max(0,min-gross[i]),0);const surplus=active.reduce((n,i)=>n+Math.max(0,gross[i]-min),0);for(const i of active)gross[i]=gross[i]<min?min:gross[i]-(surplus?need*(gross[i]-min)/surplus:0);}
  for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i]+top[i];row.budget=0;row.fundTotal=Math.floor(gross[i]/1000)*1000;row.total=row.fundTotal;}
  if(weight&&individual<=fund){let rest=fund-sum(rows,'fundTotal');const order=rows.map((row,i)=>({i,r:gross[i]-row.fundTotal})).filter(x=>gross[x.i]>0).sort((a,b)=>b.r-a.r||weights[b.i]-weights[a.i]||a.i-b.i);for(const x of order){if(rest<1000)break;rows[x.i].fundTotal+=1000;rows[x.i].total+=1000;rest-=1000;}}
  const spent=sum(rows,'fundTotal');
- return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?(pool+unused)/weight:0,pointWeight:weight};
+ return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?(pool+unused)/weight:0,pointWeight:weight,minimumImpossible};
 
 }
 
@@ -348,6 +352,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const cfg = settingsFor(data.rules?.settings,catalog);
   const weekData = data.week;
   const settings = {fund:weekData?.fund || 0,adjustments:{...weekData?.adjustments}};
+  const minimum=numberInput(Number(localStorage.getItem('vkPayrollMinimum') ?? 100000));minimum.step=1000;
   const deadlineTimestamp = deadlineFor(week,cfg);
   const deadline = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(deadlineTimestamp);
   const form = node('form',null,'payrollForm');
@@ -385,6 +390,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const transfer = button('Перенести остаток в бюджет штаба',async () => {
    if (!allowed() || dirty) return;
    if(calculation.pointValue!==undefined)summary.textContent='90% по баллам · 10% топ-3 · Баллов к распределению: '+format(calculation.pointWeight)+' · За 1 балл: '+calculation.pointValue.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽ · '+summary.textContent;
+   if(calculation.minimumImpossible)summary.textContent+=' · Фонда недостаточно для минимальной премии';
    const remainder = Math.max(0,calculation.remaining);
    if (!window.confirm('Записать в бюджет штаба остаток '+format(remainder)+' за эту неделю?')) return;
    await update(transfer,async () => {
@@ -417,7 +423,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const readFund = () => fund.validity.valid ? fund.valueAsNumber : 0;
   const draw = () => {
    settings.fund = readFund();
-   calculation = calculatePayroll(data.people,cfg,catalog,settings.fund,settings.adjustments,week);
+   calculation = calculatePayroll(data.people,{...cfg,payoutMinimum:minimum.validity.valid?minimum.valueAsNumber:100000},catalog,settings.fund,settings.adjustments,week);
    const query = search.value.trim().toLocaleLowerCase('ru');
    const rows = calculation.rows.filter(row => {
     const state = row.late ? 'late' : row.person.status || 'missing';
@@ -438,7 +444,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     roster.append(line);
    }
    output.replaceChildren(rows.length?roster:node('p','Сотрудники не найдены.'));
-   save.disabled = !fund.validity.valid || calculation.remaining < 0 || !!individualRows.querySelector('input:invalid');
+   save.disabled = !minimum.validity.valid || !!calculation.minimumImpossible || !fund.validity.valid || calculation.remaining < 0 || !!individualRows.querySelector('input:invalid');
    summary.textContent = 'Индивидуальные премии '+format(calculation.individual)+' · Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
    const remainder = Math.max(0,calculation.remaining);
    const transferable = !!weekData && Date.now() > deadlineTimestamp && !pendingInTime;
@@ -489,7 +495,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const controls = node('div',null,'row');
   const list = () => [['Имя Фамилия','Статик','Сумма премии'],...[...calculation.rows].sort((a,b)=>b.total-a.total||String(a.person.name).localeCompare(String(b.person.name),"ru")).map(row => [row.person.name,row.person.static,row.total])];
   controls.append(save,button('Копировать ведомость',async () => {
-    const value = list().slice(1).map(row => row.join(' | ')).join('\n');
+    const value = list().slice(1).filter(row=>row[2]>0).map(row => row.join(' | ')).join('\n');
     if (!value) {notice.textContent = 'Нет сотрудников для копирования.';return;}
     try {await navigator.clipboard.writeText(value);notice.textContent = 'Ведомость скопирована.';}
     catch {const field=node('textarea');field.value=value;field.readOnly=true;controls.append(field);field.select();notice.textContent='Выделенный список можно скопировать вручную.';}
@@ -498,7 +504,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     const lines = list().slice(1).map(row => row.join(' | '));
     download(lines.join('\n'),'vedomost-'+week+'.txt','text/plain;charset=utf-8');
    }));
-  form.append(node('p','Срок сдачи: '+deadline+' МСК','muted'),labeled('Общий фонд',fund),labeled('Примечание к ведомости',note),controls,notice,
+  form.append(node('p','Срок сдачи: '+deadline+' МСК','muted'),labeled('Общий фонд',fund),labeled('Минимальная премия',minimum),labeled('Примечание к ведомости',note),controls,notice,
    individualPanel,summary,balance,transfer,groups,editor,output);
   if (data.archive.length) {
    const archive = node('details');
@@ -527,6 +533,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     } catch (error) {if (form.isConnected) notice.textContent = reportError(error);}
    });
   });
+  minimum.addEventListener('input',()=>{if(minimum.validity.valid)localStorage.setItem('vkPayrollMinimum',String(minimum.valueAsNumber));draw();});
   fund.addEventListener('input',() => {dirty=true;draw();});
   note.addEventListener('input',() => {dirty=true;transfer.disabled=true;});
   search.addEventListener('input',draw);
