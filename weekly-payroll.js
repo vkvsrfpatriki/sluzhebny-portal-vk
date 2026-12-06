@@ -144,10 +144,14 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
  left-=senior.reduce((a,b)=>a+b,0);
  const weights=rows.map(row=>row.participates?Math.max(0,Math.trunc(row.points)):0);
  const weight=weights.reduce((a,b)=>a+b,0);
- const pool=Math.max(0,left);
+ const available=Math.max(0,left);
+ const pool=Math.floor(available*0.9);
+ const prizes=[Math.floor(available*0.05),Math.floor(available/30),available-pool-Math.floor(available*0.05)-Math.floor(available/30)];
+ const ranked=weights.map((w,i)=>({w,i})).filter(x=>x.w>0).sort((a,b)=>b.w-a.w);
+ const top=weights.map(()=>0);
+ for(let j=0;j<ranked.length&&j<3;){let k=j+1;while(k<ranked.length&&ranked[k].w===ranked[j].w)k++;const reward=prizes.slice(j,Math.min(k,3)).reduce((a,b)=>a+b,0);for(let n=j;n<k;n++)top[ranked[n].i]=Math.floor(reward/(k-j));j=k;}
  const shares=weights.map(w=>weight?Number(BigInt(pool)*BigInt(w)/BigInt(weight)):0);
- if(weight){let rest=pool-shares.reduce((a,b)=>a+b,0);const order=weights.map((w,i)=>({i,r:BigInt(pool)*BigInt(w)%BigInt(weight)})).filter(x=>weights[x.i]>0).sort((a,b)=>a.r>b.r?-1:a.r<b.r?1:weights[b.i]-weights[a.i]||a.i-b.i);for(const x of order){if(rest<=0)break;shares[x.i]++;rest--;}}
- for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i];row.fundTotal=row.individual+row.award+row.senior+row.add;row.total=row.fundTotal+row.budget;}
+ for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i]+top[i];const gross=row.individual+row.award+row.senior+row.add;row.fundTotal=Math.floor(gross/1000)*1000;row.total=row.fundTotal+row.budget;}
  const spent=sum(rows,'fundTotal');
  return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?pool/weight:0,pointWeight:weight};
 
@@ -377,7 +381,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const balance = node('p',null,'muted');
   const transfer = button('Перенести остаток в бюджет штаба',async () => {
    if (!allowed() || dirty) return;
-   if(calculation.pointValue!==undefined)summary.textContent='Баллов к распределению: '+format(calculation.pointWeight)+' · За 1 балл: '+calculation.pointValue.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽ · '+summary.textContent;
+   if(calculation.pointValue!==undefined)summary.textContent='90% по баллам · 10% топ-3 · Баллов к распределению: '+format(calculation.pointWeight)+' · За 1 балл: '+calculation.pointValue.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽ · '+summary.textContent;
    const remainder = Math.max(0,calculation.remaining);
    if (!window.confirm('Записать в бюджет штаба остаток '+format(remainder)+' за эту неделю?')) return;
    await update(transfer,async () => {
