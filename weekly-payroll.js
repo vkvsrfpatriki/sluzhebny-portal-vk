@@ -453,6 +453,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     roster.append(line);
    }
    output.replaceChildren(rows.length?roster:node('p','Сотрудники не найдены.'));
+   drawPenalties();
    save.disabled = !!calculation.penaltyImpossible || !minimum.validity.valid || !!calculation.minimumImpossible || !fund.validity.valid || calculation.remaining < 0 || !!individualRows.querySelector('input:invalid');
    summary.textContent = 'Индивидуальные премии '+format(calculation.individual)+' · Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
    const remainder = Math.max(0,calculation.remaining);
@@ -505,6 +506,25 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    editor.replaceChildren(edit);
    edit.scrollIntoView({block:'nearest'});
   }
+  const penaltyPanel=node('fieldset');
+  penaltyPanel.hidden=true;
+  const penaltyList=node('div',null,'bonusSimpleList');
+  const penaltyPerson=node('select');
+  penaltyPerson.add(new Option('Выберите сотрудника',''));
+  for(const p of [...data.people].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru')))penaltyPerson.add(new Option(p.name+' · '+(p.static||'—'),p.id));
+  const penaltyRate=node('select');
+  for(const n of [0,10,20,30,40,50])penaltyRate.add(new Option(n?n+'%':'Без штрафа',String(n)));
+  const penaltyReason=node('textarea');penaltyReason.maxLength=500;
+  const penaltyMessage=node('p',null,'muted');
+  function loadPenalty(){const x=settings.adjustments[penaltyPerson.value]||{};penaltyRate.value=String(x.penalty||0);penaltyReason.value=x.penaltyReason||'';}
+  penaltyPerson.addEventListener('change',loadPenalty);
+  function setPenalty(id,rate,reason){if(!allowed()||!id)return;settings.adjustments[id]={...zeroAdjustments,...settings.adjustments[id],penalty:rate,penaltyReason:rate?reason:''};dirty=true;draw();loadPenalty();penaltyMessage.textContent='Изменения применены. Сохраните ведомость.';}
+  penaltyPanel.append(node('legend','Штрафы сотрудников'),labeled('Сотрудник',penaltyPerson),labeled('Размер штрафа',penaltyRate),labeled('Причина',penaltyReason),button('Применить штраф',()=>{if(!penaltyPerson.value){penaltyMessage.textContent='Выберите сотрудника.';return;}const rate=Number(penaltyRate.value);if(rate&&!penaltyReason.value.trim()){penaltyMessage.textContent='Укажите причину штрафа.';return;}setPenalty(penaltyPerson.value,rate,penaltyReason.value.trim());}),penaltyMessage,penaltyList);
+  function drawPenalties(){penaltyList.replaceChildren(node('h3','Назначенные штрафы'));const fined=calculation.rows.filter(r=>r.penalty);if(!fined.length)penaltyList.append(node('p','Штрафов нет.','muted'));for(const r of fined){const line=node('div',null,'bonusSimpleRow');const info=node('div');info.append(node('b',r.person.name),node('p',r.penalty+'% · −'+format(r.penaltyAmount)+' ₽'),node('small',settings.adjustments[r.person.id]?.penaltyReason||'—'));const actions=node('div',null,'row');actions.append(button('Изменить',()=>{penaltyPerson.value=r.person.id;loadPenalty();penaltyPerson.focus();}),button('Отменить',()=>{if(window.confirm('Отменить штраф сотрудника '+r.person.name+'?'))setPenalty(r.person.id,0,'');}));line.append(info,actions);penaltyList.append(line);}}
+  const tabs=node('div',null,'row');
+  const payrollTab=button('Ведомость',()=>{penaltyPanel.hidden=true;output.hidden=false;editor.hidden=false;groups.hidden=false;individualPanel.hidden=false;});
+  const penaltyTab=button('Штрафы',()=>{editor.replaceChildren();penaltyPanel.hidden=false;output.hidden=true;editor.hidden=true;groups.hidden=true;individualPanel.hidden=true;drawPenalties();});
+  tabs.append(payrollTab,penaltyTab);tabs.hidden=week<'2026-11-30';
   const controls = node('div',null,'row');
   const list = () => [['Имя Фамилия','Статик','Сумма премии'],...[...calculation.rows].sort((a,b)=>b.total-a.total||String(a.person.name).localeCompare(String(b.person.name),"ru")).map(row => [row.person.name,row.person.static,row.total])];
   controls.append(save,button('Копировать ведомость',async () => {
@@ -518,7 +538,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     download(lines.join('\n'),'vedomost-'+week+'.txt','text/plain;charset=utf-8');
    }));
   form.append(node('p','Срок сдачи: '+deadline+' МСК','muted'),labeled('Общий фонд',fund),labeled('Минимальная премия',minimum),labeled('Примечание к ведомости',note),controls,notice,
-   individualPanel,summary,balance,transfer,groups,editor,output);
+   tabs,penaltyPanel,individualPanel,summary,balance,transfer,groups,editor,output);
   if (data.archive.length) {
    const archive = node('details');
    archive.append(node('summary','Удалённые отчёты · '+data.archive.length));
