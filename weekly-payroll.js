@@ -159,8 +159,15 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
  if(!minimumImpossible){const need=active.reduce((n,i)=>n+Math.max(0,min-gross[i]),0);const surplus=active.reduce((n,i)=>n+Math.max(0,gross[i]-min),0);for(const i of active)gross[i]=gross[i]<min?min:gross[i]-(surplus?need*(gross[i]-min)/surplus:0);}
  for(const [i,row] of rows.entries()){row.award=awards[i];row.senior=senior[i];row.add=shares[i]+top[i];row.budget=0;row.fundTotal=Math.floor(gross[i]/1000)*1000;row.total=row.fundTotal;}
  if(weight&&individual<=fund){let rest=fund-sum(rows,'fundTotal');const order=rows.map((row,i)=>({i,r:gross[i]-row.fundTotal})).filter(x=>gross[x.i]>0).sort((a,b)=>b.r-a.r||weights[b.i]-weights[a.i]||a.i-b.i);for(const x of order){if(rest<1000)break;rows[x.i].fundTotal+=1000;rows[x.i].total+=1000;rest-=1000;}}
+ const penalties=rows.map(row=>{const p=Number(adjustments[row.person.id]?.penalty);return [10,20,30,40,50].includes(p)?p:0;});
+ let withheld=0;
+ for(const [i,row] of rows.entries()){row.penalty=penalties[i];row.beforePenalty=row.total;row.penaltyAmount=Math.round(row.total*row.penalty/100/1000)*1000;row.total-=row.penaltyAmount;row.fundTotal=row.total;withheld+=row.penaltyAmount;}
+ const recipients=rows.map((row,i)=>({row,i,w:penalties[i]===0?weights[i]:0})).filter(x=>x.w>0);
+ const recipientWeight=recipients.reduce((n,x)=>n+x.w,0);
+ if(recipientWeight&&withheld){let units=withheld/1000;for(const x of recipients){const exact=units*x.w/recipientWeight;x.units=Math.floor(exact);x.remainder=exact-x.units;}let rest=units-recipients.reduce((n,x)=>n+x.units,0);recipients.sort((a,b)=>b.remainder-a.remainder||b.w-a.w||a.i-b.i);for(const x of recipients){const bonus=(x.units+(rest>0?1:0))*1000;if(rest>0)rest--;x.row.total+=bonus;x.row.fundTotal+=bonus;}}
+ const penaltyImpossible=withheld>0&&!recipientWeight;
  const spent=sum(rows,'fundTotal');
- return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?(pool+unused)/weight:0,pointWeight:weight,minimumImpossible};
+ return {rows,base:0,individual,spent,remaining:fund-spent,other:sum(rows,'budget'),pointValue:weight?(pool+unused)/weight:0,pointWeight:weight,minimumImpossible,penaltyImpossible};
 
 }
 
@@ -390,6 +397,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   const transfer = button('Перенести остаток в бюджет штаба',async () => {
    if (!allowed() || dirty) return;
    if(calculation.pointValue!==undefined)summary.textContent='90% по баллам · 10% топ-3 · Баллов к распределению: '+format(calculation.pointWeight)+' · За 1 балл: '+calculation.pointValue.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽ · '+summary.textContent;
+   if(calculation.penaltyImpossible)summary.textContent+=' · Нет сотрудников без штрафов для перераспределения';
    if(calculation.minimumImpossible)summary.textContent+=' · Фонда недостаточно для минимальной премии';
    const remainder = Math.max(0,calculation.remaining);
    if (!window.confirm('Записать в бюджет штаба остаток '+format(remainder)+' за эту неделю?')) return;
@@ -440,11 +448,12 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     const name=button(p.name,()=>edit(row));
     name.style.cssText='text-align:left;padding:0;border:0;background:transparent;color:inherit;font-weight:700;white-space:normal';
     person.append(name,node('small','Статик: '+(p.static||'—')+' · '+row.points+' балл.'));
+    if(row.penalty)person.append(node('small','Штраф '+row.penalty+'% · −'+format(row.penaltyAmount)+' ₽','muted'));
     line.append(person,node('b',format(row.total)+' ₽'));
     roster.append(line);
    }
    output.replaceChildren(rows.length?roster:node('p','Сотрудники не найдены.'));
-   save.disabled = !minimum.validity.valid || !!calculation.minimumImpossible || !fund.validity.valid || calculation.remaining < 0 || !!individualRows.querySelector('input:invalid');
+   save.disabled = !!calculation.penaltyImpossible || !minimum.validity.valid || !!calculation.minimumImpossible || !fund.validity.valid || calculation.remaining < 0 || !!individualRows.querySelector('input:invalid');
    summary.textContent = 'Индивидуальные премии '+format(calculation.individual)+' · Базовые выплаты '+format(calculation.base)+' · Из фонда '+format(calculation.spent)+' · Остаток '+format(calculation.remaining)+' · Из отдельного бюджета '+format(calculation.other);
    const remainder = Math.max(0,calculation.remaining);
    const transferable = !!weekData && Date.now() > deadlineTimestamp && !pendingInTime;
@@ -471,11 +480,15 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    const senior = numberInput(extra.senior,cfg.seniorMax);
    const budget = numberInput(extra.budget);
    edit.append(labeled('Роль для расчёта этой недели',role),labeled('Награда из фонда',award),labeled('Премия старшего состава',senior),...(week < '2026-11-30' ? [labeled('Награда из отдельного бюджета',budget)] : []));
+   const penalty=node('select');for(const n of [0,10,20,30,40,50])penalty.add(new Option(n?n+'%':'Без штрафа',String(n)));penalty.value=String(extra.penalty||0);
+   const reason=node('textarea');reason.value=extra.penaltyReason||'';reason.maxLength=500;
+   if(week >= '2026-11-30')edit.append(labeled('Штраф',penalty),labeled('Причина штрафа',reason),node('p','До штрафа: '+format(row.beforePenalty??row.total)+' ₽','muted'));
    const missing = row.eligible && row.level !== 'normal'
     ? 'До нормы: '+Math.max(0,cfg.pointTarget-row.points)+' баллов, '+Math.max(0,cfg.actionTarget-row.actions)+' действий.'
     : '';
    if (p.reportId) edit.append(button('Открыть отчёт в проверке',() => openReport(week,p)));
    edit.append(node('p',missing,'muted'),button('Применить к ведомости',() => {
+    if(Number(penalty.value)&&!reason.value.trim()){reason.setCustomValidity('Укажи причину штрафа');reason.reportValidity();reason.setCustomValidity('');return;}
     if (![award,senior,budget].every(input => input.reportValidity())) return;
     if (award.valueAsNumber > 0 && award.valueAsNumber < cfg.awardMin) {
      award.setCustomValidity('Минимальная награда: '+format(cfg.awardMin));
@@ -483,7 +496,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
      award.setCustomValidity('');
      return;
     }
-    settings.adjustments[p.id] = {...settings.adjustments[p.id],award:award.valueAsNumber,senior:senior.valueAsNumber,budget:budget.valueAsNumber,position:role.value};
+    settings.adjustments[p.id] = {...settings.adjustments[p.id],award:award.valueAsNumber,senior:senior.valueAsNumber,budget:budget.valueAsNumber,position:role.value,penalty:Number(penalty.value),penaltyReason:Number(penalty.value)?reason.value.trim():''};
     dirty = true;
     editor.replaceChildren();
     notice.textContent = 'Изменения внесены в ведомость. Сохрани, чтобы они сохранились после обновления.';
@@ -517,6 +530,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   form.addEventListener('submit',async event => {
    event.preventDefault();
    if (!allowed()) return;
+   if(calculation.penaltyImpossible){notice.textContent='Нет получателей без штрафов для перераспределения.';return;}
    if(week >= '2026-11-30' && (fund.valueAsNumber%1000!==0 || (fund.valueAsNumber>0 && calculation.pointWeight===0))){notice.textContent='Для полного распределения нужен фонд, кратный 1000, и участники с баллами.';return;}
    if (!fund.validity.valid || individualRows.querySelector('input:invalid') || calculation.remaining < 0) {notice.textContent = 'Проверь суммы: фонд не должен быть превышен.';return;}
    if (editor.childElementCount) {notice.textContent = 'Примени или закрой открытое изменение сотрудника.';return;}
