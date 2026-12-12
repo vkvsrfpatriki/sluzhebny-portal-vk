@@ -1693,7 +1693,7 @@ const roles = {
  chief_of_staff:"Начальник штаба"
 };
 const roleOrder = Object.keys(roles);
-const staffCommandRoles = ["commissioner","deputy_chief_of_staff","chief_of_staff"];
+const staffCommandRoles = ["commissioner","deputy_chief_of_staff","chief_of_staff","deputy"];
 const roleLevel = (role) => staffCommandRoles.includes(role) ? roleOrder.indexOf(staffCommandRoles[0]) : roleOrder.indexOf(role);
 const redirectTo = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/registration-preview/";
 const portalHome = "https://vkvsrfpatriki.github.io/sluzhebny-portal-vk/?v=20261205-manual-home";
