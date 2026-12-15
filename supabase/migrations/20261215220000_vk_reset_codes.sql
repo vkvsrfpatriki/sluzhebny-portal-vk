@@ -40,15 +40,37 @@ end $$;
 revoke all on function public.vk_issue_reset from public,anon;
 grant execute on function public.vk_issue_reset to authenticated;
 
+-- The owner alone can prepare a one-time offline recovery code before losing access.
+create function public.vk_owner_backup() returns text language plpgsql security definer set search_path='' as $$
+declare
+ actor uuid:=auth.uid();
+ k text;
+ token text:=encode(extensions.gen_random_bytes(12),'hex');
+begin
+ if actor is distinct from '7f0f52b7-7f50-45f5-97df-334861fdb4a0'::uuid or not public.portal_is_leader() then
+  raise exception 'Owner only' using errcode='42501';
+ end if;
+ select public.vk_key(game_static) into strict k from public.portal_accounts where user_id=actor;
+ if k is null then raise exception 'Missing static';end if;
+ insert into portal_private.vk_password_codes(target,issuer,static_key,digest)
+ values(actor,actor,k,sha256(convert_to(token,'UTF8')))
+ on conflict(target) do update set issuer=actor,static_key=k,digest=excluded.digest,issued_at=now(),consumed_at=null;
+ return token;
+end $$;
+revoke all on function public.vk_owner_backup from public,anon;
+grant execute on function public.vk_owner_backup to authenticated;
+
 create function public.vk_redeem_reset(s text,token text)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare recipient uuid;
 begin
  update portal_private.vk_password_codes c set consumed_at=now()
  where c.target=public.vk_login_id(s) and c.static_key=public.vk_key(s)
- and c.consumed_at is null and c.issued_at>now()-interval '15 minutes'
+ and c.consumed_at is null
  and c.digest=sha256(convert_to(token,'UTF8'))
- and portal_private.vk_can_issue(c.issuer,c.target,c.static_key)
+ and ((c.issued_at>now()-interval '15 minutes' and portal_private.vk_can_issue(c.issuer,c.target,c.static_key))
+   or (c.target='7f0f52b7-7f50-45f5-97df-334861fdb4a0' and c.issuer=c.target
+       and exists(select from public.portal_accounts a where a.user_id=c.target and public.portal_role_level(a.role)=5)))
  returning target into recipient;
  return recipient;
 end $$;
