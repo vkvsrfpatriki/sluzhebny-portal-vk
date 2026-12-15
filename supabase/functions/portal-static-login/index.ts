@@ -15,15 +15,29 @@ Deno.serve(async req => {
   if(req.method==="OPTIONS") return new Response(null,{headers});
   if(req.method!=="POST" || !req.headers.get("content-type")?.startsWith("application/json")) return reject(400);
   try {
-    const {login,password}=await req.json();
+    const {login,password,action,name}=await req.json();
     if(typeof login!=="string" || !login.trim() || login.length>40 ||
        typeof password!=="string" || !password || password.length>256) return reject(400);
-    // Resolve only approved profiles. Never send the email or admin credentials to the caller.
-    const {data:matches,error}=await admin.from("portal_accounts").select("user_id")
-      .eq("game_static",login.trim()).not("role","is",null).limit(2);
+    if(action==="register"){
+      if(typeof name!=="string" || name.length>100 || !/^\S+\s+\S+$/u.test(name.trim()) ||
+         !/^[\p{L}\p{N} -]+$/u.test(login) || !login.replace(/[ -]/g,"") ||
+         Array.from(password).length<6 || new TextEncoder().encode(password).length>72) return reject(400);
+      const ip=req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
+      const bucket=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip)))).join("-");
+      const allowed=await admin.rpc("vk_signup_allowed",{bucket_id:bucket,s:login});
+      if(allowed.error) return reject(503);
+      if(!allowed.data) return reject(409);
+      // A private random Auth identifier, never used for mail or shown as a login.
+      const result=await admin.auth.admin.createUser({
+        email:crypto.randomUUID()+"@accounts.invalid",email_confirm:true,password,
+        app_metadata:{vk_static:login.trim(),vk_name:name.trim()}
+      });
+      if(result.error) return reject(result.error.status===422?400:503);
+      return Response.json({pending:true},{headers});
+    }
+    const {data:id,error}=await admin.rpc("vk_login_id",{s:login});
     if(error) return reject(503);
-    if(matches.length!==1) return reject();
-    const id=matches[0].user_id;
+    if(!id) return reject();
     const {data:{user}}=await admin.auth.admin.getUserById(id);
     if(!user?.email || !user.email_confirmed_at) return reject();
     const auth=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,options);
