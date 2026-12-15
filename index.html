@@ -583,7 +583,8 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <button type="button" class="linkBtn" id="leaveApplication">Выйти</button>
  </section>
  <form id="signup" hidden class="vkAuth" method="post">
-  <p>Заявка на доступ к порталу ВК</p>
+  <p>Регистрация нового аккаунта</p>
+  <button type="button" class="linkBtn" id="signupFirstAccess">Уже есть код? Задать пароль</button>
   <label>Имя и фамилия в игре<input required name="player" maxlength="100" placeholder="Иван Петров"></label>
   <label>Статик<input name="login" required maxlength="40" autocomplete="username" autocapitalize="off"></label>
   <label>Пароль<input required name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="От 6 символов"></label>
@@ -3721,7 +3722,7 @@ async function init(){
   message.textContent=""; loginForm.hidden=true; loginForm.reset(); signup.hidden=false; signup.elements.player.focus();
  };
  document.getElementById("cancelSignup").onclick=()=>{signup.hidden=true;signup.reset();changeForm(false)};
- signup.querySelector("button").disabled=false;
+ signup.querySelector("button.action").disabled=false;
  signup.onsubmit=async e=>{
   e.preventDefault();
   const {player,login,password,repeat}=signup.elements;
@@ -3730,14 +3731,14 @@ async function init(){
   if(!/^[\p{L}\p{N} -]+$/u.test(login.value)||!login.value.replace(/[ -]/g,"")){message.textContent="Проверьте статик.";return}
   if(password.value!==repeat.value){message.textContent="Пароли не совпадают.";return}
   if(Array.from(password.value).length<6||new TextEncoder().encode(password.value).length>72){message.textContent="Пароль должен содержать от 6 символов и занимать до 72 байт.";return}
-  const submit=signup.querySelector("button");
+  const submit=signup.querySelector("button.action");
   submit.disabled=true;
   message.textContent="Отправляем заявку…";
   try{
    const {data,error}=await client.functions.invoke("portal-static-login",{body:{action:"register",name,login:login.value.trim(),password:password.value}});
    if(signup.hidden)return;
    if(!data?.pending){
-    message.textContent=error?.context?.status===409?"Статик уже занят или превышен лимит заявок. Обратитесь к руководству.":error?.context?.status===400?"Проверьте данные и пароль.":"Заявка не отправлена. Попробуйте позже.";return;
+    message.textContent=error?.context?.status===409?"Аккаунт уже существует или исчерпан лимит заявок. Если получили код, нажмите «Уже есть код? Задать пароль». Если пароль уже есть, вернитесь ко входу.":error?.context?.status===400?"Проверьте данные и пароль.":"Заявка не отправлена. Попробуйте позже.";return;
    }
    showApplication(name,login.value.trim());
   }catch{message.textContent="Ошибка соединения."}finally{submit.disabled=false}
@@ -3746,12 +3747,21 @@ async function init(){
   resetForm.dataset.mode=first?"first":"reset";
   document.getElementById("accessTitle").textContent=first?"Первый вход":"Восстановление пароля";
   document.getElementById("accessHint").textContent=first
-   ?"Если аккаунт уже создан, а пароля ещё нет, попросите у руководителя код для пароля. Он действует 15 минут. Если вы выбрали пароль при регистрации, вернитесь ко входу и введите его."
+   ?"Введите статик и код от руководителя, затем дважды введите новый пароль. Код действует 15 минут."
    :"Попросите у руководителя одноразовый код. Он действует 15 минут. Владелец портала может использовать свой резервный код.";
   resetForm.querySelector("button.action").textContent=first?"Задать пароль":"Сохранить пароль";
   changeForm(true);
  };
  document.getElementById("firstAccess").onclick=()=>showPasswordSetup(true);
+ document.getElementById("signupFirstAccess").onclick=()=>{
+  const key=signup.elements.login.value.trim();
+  signup.reset();
+  signup.hidden=true;
+  loginForm.elements.login.value=key;
+  showPasswordSetup(true);
+  if(key)resetForm.elements.code.focus();
+ };
+ if(!accountId && !gate.hidden && location.hash==="#first-access")showPasswordSetup(true);
  document.getElementById("openReset").onclick=()=>showPasswordSetup(false);
  document.getElementById("backLogin").onclick=()=>{
   const key=resetForm.elements.login.value.trim();
