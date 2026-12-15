@@ -555,7 +555,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .vkAuth[hidden]{display:none}
 #portalAuthStatus{color:#f3cd89}
 .portalLoginCard{min-width:0}
-</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style><style>#portalAssignments td:nth-child(2) button{display:block;margin:6px 0;font-size:13px;white-space:normal}#portalAssignments td p{font-size:13px;color:var(--muted);margin:7px 0}#signup{gap:10px}</style><style>#ownerBackup[hidden]{display:none!important}</style></head>
+</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style><style>#portalAssignments td:nth-child(2) button{display:block;margin:6px 0;font-size:13px;white-space:normal}#portalAssignments td p{font-size:13px;color:var(--muted);margin:7px 0}#signup{gap:10px}</style><style>#ownerBackup[hidden]{display:none!important}</style><style>.applicantData{display:grid;gap:4px;padding:15px 17px;border-radius:12px;background:#0b1518;overflow-wrap:anywhere}.applicantData strong+p{margin-top:10px}#applicantTitle{margin:0}</style></head>
 <body>
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle" hidden>
@@ -571,13 +571,24 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <button type="button" class="action secondary" id="openSignup">Зарегистрироваться</button>
   <button type="button" class="linkBtn" id="firstAccess">Первый вход · задать пароль</button>
  </form>
+ <section class="vkAuth" id="applicant" hidden aria-labelledby="applicantTitle">
+  <h2 id="applicantTitle" tabindex="-1">Мой аккаунт</h2>
+  <div class="applicantData">
+   <p>Имя в игре</p><strong id="applicantName"></strong>
+   <p>Статик</p><strong id="applicantStatic"></strong>
+  </div>
+  <strong style="color:#f3cd89">Заявка на проверке</strong>
+  <p>Личное дело и служебные разделы откроются после проверки руководством. Чтобы проверить статус, войдите снова с тем же паролем.</p>
+  <button type="button" class="action" id="checkApplication">Войти повторно</button>
+  <button type="button" class="linkBtn" id="leaveApplication">Выйти</button>
+ </section>
  <form id="signup" hidden class="vkAuth" method="post">
   <p>Заявка на доступ к порталу ВК</p>
   <label>Имя и фамилия в игре<input required name="player" maxlength="100" placeholder="Иван Петров"></label>
   <label>Статик<input name="login" required maxlength="40" autocomplete="username" autocapitalize="off"></label>
   <label>Пароль<input required name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="От 6 символов"></label>
   <label>Повторите пароль<input required name="repeat" type="password" autocomplete="new-password" minlength="6" maxlength="72"></label>
-  <p>После одобрения заявки нажмите «Войти». Для первого входа нужны только статик и пароль, который вы задаёте сейчас.</p>
+  <p>Аккаунт откроется сразу. Доступ к личному делу и служебным разделам появится после проверки руководством.</p>
   <button class="action" disabled>Отправить заявку</button>
   <button type="button" class="linkBtn" id="cancelSignup">Вернуться ко входу</button>
  </form>
@@ -1730,6 +1741,21 @@ const shell = document.querySelector(".shell");
 const message = document.getElementById("portalAuthStatus");
 const loginForm=document.getElementById("staticLogin");
 const signup=document.getElementById("signup");
+const applicant=document.getElementById("applicant");
+function closeApplication(){
+ applicant.hidden=true;
+ document.getElementById("applicantName").textContent="";
+ document.getElementById("applicantStatic").textContent="";
+}
+function showApplication(player,key){
+ loginForm.reset(); signup.reset();
+ loginForm.hidden=signup.hidden=resetForm.hidden=true;
+ message.textContent="";
+ document.getElementById("applicantName").textContent=player;
+ document.getElementById("applicantStatic").textContent=key;
+ applicant.hidden=false;
+ document.getElementById("applicantTitle").focus();
+}
 const resetForm=document.getElementById("resetLogin");
 
 const pending = document.getElementById("portalPending");
@@ -2168,7 +2194,7 @@ async function showAccount(session){
  leadership.hidden = true;
  assignments.replaceChildren();
  accountControls.hidden = !session;
- signup.reset(); signup.hidden=true; loginForm.hidden = Boolean(session); resetForm.hidden=true; resetForm.reset(); loginForm.reset(); document.getElementById("setPassword").reset();
+ closeApplication(); signup.reset(); signup.hidden=true; loginForm.hidden = Boolean(session); resetForm.hidden=true; resetForm.reset(); loginForm.reset(); document.getElementById("setPassword").reset();
  pending.hidden = true;
  document.getElementById("vkRegistration").hidden=true;
  message.textContent = "";
@@ -3685,6 +3711,12 @@ async function init(){
   loginForm.reset();
   (showReset ? resetForm : loginForm).querySelector("input").focus();
  };
+ document.getElementById("leaveApplication").onclick=()=>{closeApplication();changeForm(false)};
+ document.getElementById("checkApplication").onclick=()=>{
+  const key=document.getElementById("applicantStatic").textContent;
+  closeApplication(); changeForm(false); loginForm.elements.login.value=key;
+  loginForm.elements.password.focus();
+ };
  document.getElementById("openSignup").onclick=()=>{
   message.textContent=""; loginForm.hidden=true; loginForm.reset(); signup.hidden=false; signup.elements.player.focus();
  };
@@ -3707,15 +3739,14 @@ async function init(){
    if(!data?.pending){
     message.textContent=error?.context?.status===409?"Статик уже занят или превышен лимит заявок. Обратитесь к руководству.":error?.context?.status===400?"Проверьте данные и пароль.":"Заявка не отправлена. Попробуйте позже.";return;
    }
-   const key=login.value.trim(); signup.reset(); signup.hidden=true; changeForm(false);loginForm.elements.login.value=key;
-   message.textContent="Заявка отправлена. Дождитесь подтверждения руководства и войдите по статику и паролю.";
+   showApplication(name,login.value.trim());
   }catch{message.textContent="Ошибка соединения."}finally{submit.disabled=false}
  };
  const showPasswordSetup=first=>{
   resetForm.dataset.mode=first?"first":"reset";
   document.getElementById("accessTitle").textContent=first?"Первый вход":"Восстановление пароля";
   document.getElementById("accessHint").textContent=first
-   ?"Если аккаунт уже создан, а пароля ещё нет, попросите у руководителя код для пароля. Он действует 15 минут. Если вы выбрали пароль при регистрации, вернитесь ко входу и введите его после одобрения заявки."
+   ?"Если аккаунт уже создан, а пароля ещё нет, попросите у руководителя код для пароля. Он действует 15 минут. Если вы выбрали пароль при регистрации, вернитесь ко входу и введите его."
    :"Попросите у руководителя одноразовый код. Он действует 15 минут. Владелец портала может использовать свой резервный код.";
   resetForm.querySelector("button.action").textContent=first?"Задать пароль":"Сохранить пароль";
   changeForm(true);
@@ -3737,9 +3768,11 @@ async function init(){
    const {data,error}=await client.functions.invoke("portal-static-login",{body:{login:loginForm.elements.login.value.trim(),password:loginForm.elements.password.value}});
    if(error){
     const status=error.context?.status;
-    message.textContent=status===401?"Проверьте статик и пароль. Для входа нужна назначенная роль.":status===429?"Слишком много попыток. Попробуйте позже.":"Вход временно недоступен. Повторите попытку.";
+    message.textContent=status===401?"Проверьте статик и пароль.":status===429?"Слишком много попыток. Попробуйте позже.":"Вход временно недоступен. Повторите попытку.";
     return;
    }
+   if(loginForm.hidden)return;
+   if(data?.pending){showApplication(data.player,data.login);return}
    const result=await client.auth.setSession(data);
    if(result.error) throw result.error;
    loginForm.reset();

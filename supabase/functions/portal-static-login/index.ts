@@ -43,11 +43,18 @@ Deno.serve(async req => {
         app_metadata:{vk_static:login.trim(),vk_name:name.trim()}
       });
       if(result.error) return reject(result.error.status===422?400:503);
-      return Response.json({pending:true},{headers});
+      return Response.json({pending:true,player:name.trim(),login:login.trim()},{headers});
     }
-    const {data:id,error}=await admin.rpc("vk_login_id",{s:login});
-    if(error) return reject(503);
-    if(!id) return reject();
+    const approved=await admin.rpc("vk_login_id",{s:login});
+    if(approved.error) return reject(503);
+    let id=approved.data;
+    if(!id){
+      const applicant=await admin.from("portal_accounts").select("user_id")
+        .eq("game_static",login.trim()).is("role",null).maybeSingle();
+      if(applicant.error) return reject(503);
+      if(!applicant.data) return reject();
+      id=applicant.data.user_id;
+    }
     const {data:{user}}=await admin.auth.admin.getUserById(id);
     if(!user?.email || !user.email_confirmed_at) return reject();
     const auth=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,options);
@@ -55,6 +62,13 @@ Deno.serve(async req => {
     if(result.error?.status===429) return reject(429);
     const session=result.data.session;
     if(!session || session.user.id!==id) return reject();
+    // Pending applicants receive only their own registration data, never a portal token.
+    if(!approved.data){
+      const meta=session.user.app_metadata;
+      await auth.auth.signOut({scope:"local"});
+      if(!meta?.vk_name || meta.vk_static!==login.trim()) return reject();
+      return Response.json({pending:true,player:meta.vk_name,login:meta.vk_static},{headers});
+    }
     return Response.json({access_token:session.access_token,refresh_token:session.refresh_token},{headers});
   } catch {return reject(503)}
 });
