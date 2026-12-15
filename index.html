@@ -555,7 +555,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .vkAuth[hidden]{display:none}
 #portalAuthStatus{color:#f3cd89}
 .portalLoginCard{min-width:0}
-</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style><style>#portalAssignments td:nth-child(2) button{display:block;margin:6px 0;font-size:13px;white-space:normal}#portalAssignments td p{font-size:13px;color:var(--muted);margin:7px 0}#signup{gap:10px}</style></head>
+</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style><style>#portalAssignments td:nth-child(2) button{display:block;margin:6px 0;font-size:13px;white-space:normal}#portalAssignments td p{font-size:13px;color:var(--muted);margin:7px 0}#signup{gap:10px}</style><style>#ownerBackup[hidden]{display:none!important}</style></head>
 <body>
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle" hidden>
@@ -576,14 +576,17 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <label>Статик<input name="login" required maxlength="40" autocomplete="username" autocapitalize="off"></label>
   <label>Пароль<input required name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="От 6 символов"></label>
   <label>Повторите пароль<input required name="repeat" type="password" autocomplete="new-password" minlength="6" maxlength="72"></label>
-  <p>Доступ откроется после проверки руководством. Сохраните пароль. Без привязанной почты восстановление по письму недоступно.</p>
+  <p>Доступ откроется после проверки руководством. Сохраните пароль. Для сброса пароля обратитесь к руководителю.</p>
   <button class="action" disabled>Отправить заявку</button>
   <button type="button" class="linkBtn" id="cancelSignup">Вернуться ко входу</button>
  </form>
  <form class="vkAuth" id="resetLogin" hidden method="post">
-  <p>Укажите почту, привязанную к вашему аккаунту. По ссылке из письма задайте пароль. Если у вас нет профиля или статика, обратитесь к руководству.</p>
-  <label>Электронная почта<input type="email" name="email" required autocomplete="email"></label>
-  <button class="action">Получить ссылку</button>
+  <p>Попросите руководителя проверить ваш статик в игре и выдать одноразовый код. Он действует 15 минут. Владелец портала может использовать свой резервный код.</p>
+  <label>Статик<input name="login" required maxlength="40" autocomplete="username"></label>
+  <label>Одноразовый код<input name="code" required maxlength="40" autocomplete="one-time-code" placeholder="Вставьте код" spellcheck="false" autocapitalize="off"></label>
+  <label>Новый пароль<input name="password" type="password" minlength="6" maxlength="72" autocomplete="new-password" placeholder="От 6 символов" required></label>
+  <label>Повторите пароль<input name="repeat" type="password" minlength="6" maxlength="72" autocomplete="new-password" required></label>
+  <button class="action">Сохранить пароль</button>
   <button type="button" class="linkBtn" id="backLogin">Вернуться ко входу</button>
  </form>
  <form id="vkRegistration" hidden><h3>Заполните анкету</h3><label>Имя<input name="first" required maxlength="45"></label><label>Фамилия<input name="last" required maxlength="45"></label><label>Статик<input name="static" required maxlength="40"></label><button class="action" type="submit">Отправить анкету</button><p role="status"></p></form><section id="portalPending" hidden>
@@ -788,6 +791,12 @@ const profileMarkup = `
   <label>Повторите пароль<input type="password" autocomplete="new-password" name="repeat" minlength="6" maxlength="72" required></label>
   <button class="action">Сохранить пароль</button><p role="status"></p>
  </form></details>
+ <section class="panel accountProfilePanel" id="ownerBackup" hidden>
+  <h3>Резервный код владельца</h3>
+  <p>Сохраните код заранее в менеджере паролей. Код действует до первого использования, смены статика или выпуска нового кода. Не передавайте его другим людям.</p>
+  <button type="button" class="action" id="createBackup">Создать резервный код</button>
+  <p role="status"></p>
+ </section>
  <div class="panel accountProfilePanel">
   <div class="accountProfileIdentity">
    <span class="avatar" aria-hidden="true"><span id="profileDiscordInitials">ВК</span><img id="profileDiscordAvatar" alt="" hidden></span>
@@ -1720,7 +1729,7 @@ const message = document.getElementById("portalAuthStatus");
 const loginForm=document.getElementById("staticLogin");
 const signup=document.getElementById("signup");
 const resetForm=document.getElementById("resetLogin");
-const recoveryLink=new URLSearchParams(location.hash.slice(1)).get("type")==="recovery";
+
 const pending = document.getElementById("portalPending");
 const leadership = document.getElementById("portalLeadership");
 const assignments = document.getElementById("portalAssignments");
@@ -2157,7 +2166,7 @@ async function showAccount(session){
  leadership.hidden = true;
  assignments.replaceChildren();
  accountControls.hidden = !session;
- signup.reset(); signup.hidden=true; loginForm.hidden = Boolean(session); resetForm.hidden=true; loginForm.reset(); document.getElementById("setPassword").reset();
+ signup.reset(); signup.hidden=true; loginForm.hidden = Boolean(session); resetForm.hidden=true; resetForm.reset(); loginForm.reset(); document.getElementById("setPassword").reset();
  pending.hidden = true;
  document.getElementById("vkRegistration").hidden=true;
  message.textContent = "";
@@ -2193,6 +2202,7 @@ async function showAccount(session){
  shell.hidden = false;
  gate.hidden = true;
  accountRole = data.role;
+ document.getElementById("ownerBackup").hidden=accountId!=="7f0f52b7-7f50-45f5-97df-334861fdb4a0" || !data.game_static?.trim();
  document.getElementById("loginHint").textContent=data.game_static ? "Статик для входа: "+data.game_static : "Статик не заполнен. Обратитесь к руководству до выхода из аккаунта.";
  firstChiefSetup = setup.data === true && !setup.error;
  syncAccountProfile(data);
@@ -2306,6 +2316,20 @@ async function showAssignments(){
   const owner = accountId === "7f0f52b7-7f50-45f5-97df-334861fdb4a0";
   const canEdit = canAssignRoles() && account.user_id !== accountId && account.user_id !== "7f0f52b7-7f50-45f5-97df-334861fdb4a0" &&
    (owner || roleLevel(account.staff_role) < roleLevel(accountRole));
+  if(canEdit && account.staff_role && account.game_static?.trim()){
+   recordButton("Выдать код сброса",async event=>{
+    const button=event.currentTarget;
+    if(!canAssignRoles() || version!==stateVersion || button.disabled)return;
+    if(!confirm("Вы проверили личность в игре? Выдать код для "+account.game_name+" ("+account.game_static+")? Предыдущий код перестанет действовать."))return;
+    button.disabled=true;
+    try{
+     const result=await client.rpc("vk_issue_reset",{recipient:account.user_id,expected_static:account.game_static});
+     if(!canAssignRoles()||version!==stateVersion||leadership.hidden)return;
+     if(result.error||!result.data){roleStatus.textContent="Не удалось выдать код. Обновите список и проверьте права.";return}
+     window.prompt("Код для "+account.game_name+" ("+account.game_static+"). Скопируйте и передайте лично сотруднику. Действует 15 минут, показывается один раз.",result.data);
+    }finally{button.disabled=false}
+   });
+  }
   if ((canEdit || setup) && (account.staff_role || mayReview || request?.linked)) {
    const controls = document.createElement("div");
    controls.className = "roleAssignment";
@@ -3630,7 +3654,7 @@ async function init(){
   ({setupPayroll,renderItemReview}=await import("./weekly-payroll.js?v=19"));
   const {createClient} = await import("./vendor/supabase-2.119.2.js")
    .catch(() => import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"));
-  client = createClient(config.url,config.publishableKey);
+  client = createClient(config.url,config.publishableKey,{auth:{detectSessionInUrl:false}});
   const {data,error} = await client.auth.getSession();
   if (error) throw error;
   await showAccount(data.session);
@@ -3654,7 +3678,8 @@ async function init(){
  const changeForm=showReset=>{
   message.textContent="";
   loginForm.hidden=showReset;
-  resetForm.hidden=!showReset;
+  resetForm.reset(); resetForm.hidden=!showReset;
+  if(showReset) resetForm.elements.login.value=loginForm.elements.login.value;
   loginForm.reset();
   (showReset ? resetForm : loginForm).querySelector("input").focus();
  };
@@ -3707,11 +3732,25 @@ async function init(){
  resetForm.onsubmit=async event=>{
   event.preventDefault();
   const button=resetForm.querySelector("button");
+  const fields=resetForm.elements;
+  const login=fields.login.value.trim(),password=fields.password.value;
+  const code=fields.code.value.toLowerCase().replace(/[\s-]/g,"");
+  if(!/^[a-f0-9]{24}$/.test(code)){message.textContent="Вставьте код полностью.";return}
+  if(password!==fields.repeat.value){message.textContent="Пароли не совпадают.";return}
+  if(Array.from(password).length<6||new TextEncoder().encode(password).length>72){message.textContent="Нужно от 6 символов и до 72 байт.";return}
   button.disabled=true;
+  message.textContent="Проверяем код…";
   try{
-   const {error}=await client.auth.resetPasswordForEmail(resetForm.elements.email.value.trim(),{redirectTo:new URL("./registration-preview/",location.href).href});
-   message.textContent=error?"Отправка недоступна. Проверьте адрес или попробуйте позже.":"Если почта зарегистрирована, проверьте входящие и папку «Спам».";
-  }catch{message.textContent="Ошибка соединения."}
+   const {data,error}=await client.functions.invoke("portal-static-login",{body:{action:"reset",login,password,code}});
+   if(resetForm.hidden)return;
+   if(!data?.changed){
+    message.textContent=error?.context?.status===401?"Проверьте статик и код. Если код истёк или уже использован, запросите новый.":"Не удалось сохранить пароль. Проверьте соединение и запросите новый код.";
+    return;
+   }
+   changeForm(false);
+   loginForm.elements.login.value=login;
+   message.textContent="Пароль изменён. Войдите с новым паролем.";
+  }catch{message.textContent="Проверьте соединение и повторите попытку."}
   finally{button.disabled=false}
  };
  const passwordForm=document.getElementById("setPassword");
@@ -3728,14 +3767,23 @@ async function init(){
    if(error) throw error;
    passwordForm.reset();
    status.textContent="Пароль сохранён.";
-  }catch{status.textContent="Не удалось сохранить пароль. Запросите новую ссылку и выберите другой пароль."}
+  }catch{status.textContent="Не удалось сохранить пароль. Проверьте соединение и выберите другой пароль."}
   finally{button.disabled=false}
  };
- if(recoveryLink && accountRole){
-  go("profile");
-  document.getElementById("passwordPanel").open=true;
-  passwordForm.elements.password.focus();
- }
+ document.getElementById("createBackup").onclick=async event=>{
+  const button=event.currentTarget, owner=accountId;
+  if(!confirm("Создать новый одноразовый код? Старый код сразу перестанет действовать."))return;
+  button.disabled=true;
+  const note=document.querySelector("#ownerBackup [role=status]");
+  try{
+   const {data,error}=await client.rpc("vk_owner_backup");
+   if(owner!==accountId)return;
+   if(error||!data)throw Error();
+   window.prompt("Сохраните резервный код владельца. Он показывается один раз.",data);
+   note.textContent="Если не сохранили код, создайте новый.";
+  }catch{note.textContent="Не удалось получить код. Повторите попытку."}
+  finally{button.disabled=false}
+ };
  document.querySelectorAll("[data-portal-signout]").forEach((button) => button.addEventListener("click", signOut));
  staffModeSwitch.addEventListener("click",(event) => {
   const view = event.target.closest("[data-staff-view]")?.dataset.staffView;
