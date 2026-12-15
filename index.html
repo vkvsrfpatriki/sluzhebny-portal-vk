@@ -555,7 +555,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .vkAuth[hidden]{display:none}
 #portalAuthStatus{color:#f3cd89}
 .portalLoginCard{min-width:0}
-</style></head>
+</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style></head>
 <body>
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle" hidden>
@@ -591,10 +591,10 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  <div class="portalTopInner">
  <a class="brand homeBrand" href="./" data-go="home"><span class="emblem" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span><h1>Военный Комиссариат</h1></a>
  <div class="topright">
-  <div class="role" id="roleLabel" aria-live="polite">Сотрудник</div>
+  <div class="role" id="roleLabel" aria-live="polite">Сотрудник ВК</div>
   <div id="portalStaffMode" class="headerMode" role="group" aria-label="Режим просмотра портала" hidden>
-   <button type="button" data-staff-view="employee" aria-pressed="false">Сотрудник</button>
-   <button type="button" data-staff-view="leadership" aria-pressed="true">Руководство</button>
+   <button type="button" data-staff-view="employee" aria-pressed="false">Сотрудник ВК</button>
+   <button type="button" data-staff-view="leadership" aria-pressed="true">Руководящий состав</button>
   </div>
   <button id="headerNotificationBell" type="button" data-go="notifications" aria-label="Уведомления" title="Уведомления"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="headerNotificationCount" hidden></span></button>
   <button type="button" class="user profileShortcut headerProfile" data-go="profile" aria-label="Открыть мой профиль" title="Мой профиль"><span class="avatar" aria-hidden="true"><span id="headerInitials">ВК</span><img id="headerAvatar" alt="" hidden></span><b id="headerAccountName">Профиль</b></button>
@@ -674,7 +674,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 </div><footer class="vkProfileFooter"><p role="status" aria-live="polite"></p><button type="submit" class="action">Сохранить изменения</button></footer></form></section>
 <section id="portalLeadership" class="page panel" hidden>
  <div class="row"><h2>Пользователи и роли</h2><button id="portalCloseLeadership" class="action secondary" type="button">К отчётам за неделю</button></div>
- <label class="roleSearch">Поиск пользователей <input id="portalRoleSearch" type="search" placeholder="Discord ID, ник, игровое имя, статик"></label>
+ <label class="roleSearch">Поиск пользователей <input id="portalRoleSearch" type="search" placeholder="Имя, статик, роль или Discord ID"></label>
  <label><input id="pendingRolesOnly" type="checkbox"> Только ожидающие назначения</label><p id="portalRoleStatus" role="status"></p><div id="portalAssignments"></div>
 </section>
 <section id="portalRules" class="page panel" hidden>
@@ -1714,8 +1714,8 @@ const leadership = document.getElementById("portalLeadership");
 const assignments = document.getElementById("portalAssignments");
 const accountControls = document.getElementById("portalAccountControls");
 const departmentRoles = {"deputy_head_ok":"Зам.Нач.ОК","deputy_head_op":"Зам.Нач.ОП","head_ok":"Нач.ОК","head_op":"Нач.ОП"};
-const roles = {
- employee:"Военнослужащий военного комиссариата",
+const positionNames = {
+ employee:"Сотрудник ВК",
  ...departmentRoles,
  senior_staff:"Старший состав",
  deputy:"ЗВК",
@@ -1723,9 +1723,14 @@ const roles = {
  deputy_chief_of_staff:"Заместитель начальника штаба",
  chief_of_staff:"Начальник штаба"
 };
-const roleOrder = Object.keys(roles);
+// Existing position codes are still used by payroll and reporting.
+const roles = {employee:"Сотрудник ВК", deputy:"Руководящий состав"};
 const staffCommandRoles = ["commissioner","deputy_chief_of_staff","chief_of_staff","deputy"];
-const roleLevel = (role) => staffCommandRoles.includes(role) ? roleOrder.indexOf(staffCommandRoles[0]) : roleOrder.indexOf(role);
+function accessRole(position){
+ if (!Object.hasOwn(positionNames,position)) return "";
+ return staffCommandRoles.includes(position) ? "deputy" : "employee";
+}
+const roleLevel = position => ({employee:1,deputy:2})[accessRole(position)] || 0;
 let client;
 let stateVersion = 0;
 let accountRole = null;
@@ -1756,7 +1761,7 @@ function canOpenRoleDirectory(){
 function updatePortalMode(){
  const leadershipMode = canAssignRoles();
  document.getElementById("vkHQOpen").hidden=!leadershipMode; if(!leadershipMode){if(document.getElementById("vkHQ").classList.contains("active"))go("reports");document.getElementById("vkHQ").hidden=true;for(const id of ["vkHQMetrics","vkHQAttention","vkHQBelow","vkHQInactiveRows","vkHQCompareRows","vkStaffExtra"])document.getElementById(id).replaceChildren();}
- document.getElementById("vkRosterOpen").hidden = !leadershipMode; document.getElementById("vkManualOpen").hidden=!staffCommandRoles.includes(accountRole);document.getElementById("vkSummaryOpen").hidden=!canAssignRoles();if(!canAssignRoles()){document.getElementById("vkSummary").hidden=true;document.getElementById("manualSummary").value="";} if(!leadershipMode){if(document.getElementById("manualStaffProfile").classList.contains("active"))go("rating");document.getElementById("manualStaffProfile").hidden=true;document.getElementById("manualProfileForm").reset();if(document.getElementById("vkManualWork").classList.contains("active"))go("rating");document.getElementById("vkManualWork").hidden=true;document.getElementById("manualActivity").replaceChildren();}
+ document.getElementById("vkRosterOpen").hidden = !leadershipMode; document.getElementById("vkManualOpen").hidden=!leadershipMode;document.getElementById("vkSummaryOpen").hidden=!canAssignRoles();if(!canAssignRoles()){document.getElementById("vkSummary").hidden=true;document.getElementById("manualSummary").value="";} if(!leadershipMode){if(document.getElementById("manualStaffProfile").classList.contains("active"))go("rating");document.getElementById("manualStaffProfile").hidden=true;document.getElementById("manualProfileForm").reset();if(document.getElementById("vkManualWork").classList.contains("active"))go("rating");document.getElementById("vkManualWork").hidden=true;document.getElementById("manualActivity").replaceChildren();}
  if (!leadershipMode) {if(document.getElementById("vkRoster").classList.contains("active")||document.getElementById("vkStaffProfile").classList.contains("active")) go("reports"); document.getElementById("vkStaffProfile").hidden=true; document.getElementById("vkRoster").hidden=true; document.getElementById("vkRosterList").replaceChildren(); document.getElementById("vkStaffCard").hidden=true;}
  staffModeSwitch.hidden = !staffCommandRoles.includes(accountRole);
  for (const button of staffModeSwitch.querySelectorAll("[data-staff-view]")) {
@@ -1767,7 +1772,7 @@ function updatePortalMode(){
  document.getElementById("portalOpenRules").hidden = !leadershipMode;
  document.getElementById("portalOpenPayroll").hidden = !leadershipMode;
  document.getElementById("manageEmployeeProfiles").hidden = !leadershipMode;
- document.getElementById("roleLabel").textContent = roles[accountRole] || "";
+ document.getElementById("roleLabel").textContent = roles[accessRole(accountRole)] || "";
  if (!leadershipMode) {
   if (Object.values(reportQueuePanels).some(panel => panel.classList.contains("active")) ||
       document.getElementById("portalRules").classList.contains("active") ||
@@ -1936,7 +1941,7 @@ async function loadStaffLeadership(){
    const position = document.createElement("p");
    const displayName = document.createElement("strong");
    card.className = "staffLeader";
-   position.textContent = roles[role];
+   position.textContent = positionNames[role];
    displayName.textContent = name;
    card.append(position,displayName);
    target.append(card);
@@ -2163,7 +2168,7 @@ async function showAccount(session){
   document.getElementById("portalRetry").hidden = false;
   return;
  }
- if (!Object.hasOwn(roles, data.role)) {
+ if (!accessRole(data.role)) {
   const complete = Boolean(data.game_name?.trim() && data.game_static?.trim());
   pending.hidden = !complete;
   document.getElementById("vkRegistration").hidden=complete;
@@ -2189,7 +2194,7 @@ async function showAccount(session){
  document.getElementById("profileDiscordName").textContent = title;
  const discord = session.user.identities?.find((identity) => identity.provider === "discord");
  const discordId = discord?.identity_data?.provider_id || discord?.identity_data?.sub || discord?.id;
- document.getElementById("profileDiscordDetails").textContent = (discordId ? "Discord ID: " + discordId + " · " : "") + "Роль: " + roles[data.role];
+ document.getElementById("profileDiscordDetails").textContent = (discordId ? "Discord ID: " + discordId + " · " : "") + "Роль: " + roles[accessRole(data.role)];
  document.getElementById("headerAccountName").textContent = title;
  const avatar = document.getElementById("headerAvatar");
  avatar.hidden = true;
@@ -2249,7 +2254,8 @@ async function showAssignments(){
   const profile = row.insertCell();
   profile.textContent = [account.game_name,account.game_static].filter(Boolean).join(" / ") || "—";
   const cell = row.insertCell();
-  cell.textContent = roles[account.staff_role] || "Ожидает назначения";
+  const assignedRole = accessRole(account.staff_role);
+  cell.textContent = roles[assignedRole] || "Ожидает назначения";
   const setup = firstChiefSetup;
   const owner = accountId === "7f0f52b7-7f50-45f5-97df-334861fdb4a0";
   const canEdit = canAssignRoles() && account.user_id !== accountId && account.user_id !== "7f0f52b7-7f50-45f5-97df-334861fdb4a0" &&
@@ -2260,15 +2266,15 @@ async function showAssignments(){
    const select = document.createElement("select");
    select.setAttribute("aria-label","Роль для "+account.discord_name);
    select.append(new Option("Выбери роль",""));
-   const available = setup ? ["deputy_chief_of_staff","chief_of_staff"] : roleOrder;
+   const available = setup ? ["deputy"] : Object.keys(roles);
    for (const key of available) select.append(new Option(roles[key],key));
    const button = document.createElement("button");
    button.type = "button";
    button.className = "action secondary";
-   select.value = setup ? "" : account.staff_role || "";
+   select.value = setup ? "" : assignedRole;
    button.textContent = setup || !account.staff_role ? "Выдать" : "Сохранить";
    button.disabled = true;
-   select.addEventListener("change", () => { button.disabled = !select.value || select.value === account.staff_role; });
+   select.addEventListener("change", () => { button.disabled = !select.value || select.value === assignedRole; });
    button.addEventListener("click", async () => {
     if (version !== stateVersion || !canOpenRoleDirectory() || !available.includes(select.value)) return;
     const selectedRole = select.value;
@@ -2346,14 +2352,14 @@ async function showAssignments(){
    rankCell.append(controls);
   }
   row.insertCell().textContent = account.last_sign_in ? new Date(account.last_sign_in).toLocaleString("ru-RU") : "—";
-  rows.push({row,pending:!account.staff_role,search:[account.discord_name,account.discord_id,account.game_name,account.game_static].join(" ").toLocaleLowerCase("ru")});
+  rows.push({row,pending:!account.staff_role,search:[roles[assignedRole],account.discord_name,account.discord_id,account.game_name,account.game_static].join(" ").toLocaleLowerCase("ru")});
  }
  function filter(){
   const query = roleSearch.value.trim().toLocaleLowerCase("ru");
   const pendingOnly = document.getElementById("pendingRolesOnly").checked;
   rows.forEach(({row,search,pending}) => {row.hidden = !search.includes(query) || (pendingOnly && !pending);});
   roleStatus.textContent = rows.some(({row}) => !row.hidden)
-   ? firstChiefSetup ? "Выбери аккаунт и назначь начальника штаба или его заместителя." : ""
+   ? firstChiefSetup ? "Выбери аккаунт и назначь роль «Руководящий состав»." : ""
    : "Пользователи не найдены.";
  }
  assignments.replaceChildren(table);
@@ -2462,7 +2468,7 @@ async function loadWeeklyTop(){
  status.textContent = period;
  const table = document.createElement("table");
  table.className = "fakeTable";
- table.innerHTML = '<thead><tr><th scope="col">Место</th><th scope="col">Сотрудник</th><th scope="col"></th></tr></thead><tbody></tbody>';
+ table.innerHTML = '<thead><tr><th scope="col">Место</th><th scope="col">Сотрудник ВК</th><th scope="col"></th></tr></thead><tbody></tbody>';
  table.tHead.rows[0].cells[2].textContent = weeklyTopColumns[category];
  const scoreFor = item => Number(overall ? item.points : item.total) || 0;
  const max = Math.max(1,...data.map(scoreFor));
@@ -2887,7 +2893,7 @@ async function loadWeeklyRoster(queue,version,filter){
     const directory = await client.rpc("portal_role_directory");
     if (version !== queue.version || !canAssignRoles()) return;
     if (directory.error) throw directory.error;
-    const eligible = new Set(directory.data.filter((person) => Object.hasOwn(roles,person.staff_role) && !["deputy_chief_of_staff","chief_of_staff"].includes(person.staff_role)).map((person) => person.user_id));
+    const eligible = new Set(directory.data.filter((person) => accessRole(person.staff_role) && !["deputy_chief_of_staff","chief_of_staff"].includes(person.staff_role)).map((person) => person.user_id));
     const recipients = missing.filter((person) => eligible.has(person.employee_id));
     if (!recipients.length) {queue.status.textContent = "Нет сотрудников для напоминания.";return;}
     if (!window.confirm("Отправить напоминание за "+formatBonusPeriod(start,end)+"?\n\n"+recipients.map((person) => person.employee_name+(person.employee_static ? " · "+person.employee_static : "")).join("\n"))) return;
@@ -2906,7 +2912,7 @@ async function loadWeeklyRoster(queue,version,filter){
  if (!people.length) {queue.list.textContent = "Сотрудники не найдены.";return;}
  const table = document.createElement("table");
  table.className = "fakeTable";
- table.innerHTML = "<thead><tr><th>Сотрудник</th><th>Статус за неделю</th><th>Баллы</th><th>Документы</th></tr></thead><tbody></tbody>";
+ table.innerHTML = "<thead><tr><th>Сотрудник ВК</th><th>Статус за неделю</th><th>Баллы</th><th>Документы</th></tr></thead><tbody></tbody>";
  for (const person of people) {
   const row = table.tBodies[0].insertRow();
   row.insertCell().textContent = person.employee_name+(person.employee_static ? " · "+person.employee_static : "");
@@ -3273,7 +3279,7 @@ async function copyWeeklyReportText(){
  const end = field("end");
  const date = value => value.split("-").reverse().join(".");
  const savedPosition = currentProfile.position.trim();
- const position = departmentRoles[accountRole] || (savedPosition === "Сотрудник ВК" ? roles.employee : savedPosition) || roles[accountRole];
+ const position = departmentRoles[accountRole] || (savedPosition === "Сотрудник ВК" ? roles.employee : savedPosition) || positionNames[accountRole];
  const author = [field("name"),position,field("rank"),field("passport")]
   .filter(Boolean).join(", ");
  const lines = [
@@ -3667,6 +3673,7 @@ async function init(){
  });
  const registration = document.getElementById("vkRegistration");
  registration.onsubmit=async e=>{e.preventDefault(); const status=registration.querySelector("[role=status]"); const button=registration.querySelector("button"); button.disabled=true; try {const {error}=await client.rpc("portal_register_identity",{player_name:registration.elements.first.value.trim()+" "+registration.elements.last.value.trim(),player_static:registration.elements.static.value.trim()}); if(error){status.textContent="Не удалось сохранить анкету. Проверь данные.";return;} const {data}=await client.auth.getSession(); await showAccount(data.session);} finally{button.disabled=false;}};
+ for(const [key,label] of Object.entries(roles)) document.querySelector("#vkStaffCard [name=staff_role]").add(new Option(label,key));
  const rosterPanel=document.getElementById("vkRoster"), rosterList=document.getElementById("vkRosterList"), rosterStatus=document.getElementById("vkRosterStatus"), staffCard=document.getElementById("vkStaffCard"); let selectedStaff=null, rosterRequest=0, selectedStaffRole=null, selectedStaffRank="";
  document.getElementById("vkStaffBack").onclick=()=>document.getElementById("vkRosterOpen").click();
  const manualForm=document.getElementById("manualStaffForm"),manualStatus=document.getElementById("manualStatus"),manualPerson=document.getElementById("manualPerson"),manualAction=document.getElementById("manualAction"),manualWeek=document.getElementById("manualWeek"),manualActivity=document.getElementById("manualActivity");let manualPeople=[],manualEntries=[],manualActions=[],manualBusy=false,manualReq=0;
@@ -3688,7 +3695,7 @@ async function init(){
 document.getElementById("vkHQOpen").onclick=()=>{selectHQTab("dashboard");loadHQ();};document.getElementById("vkHQPeriod").onchange=loadHQ;
  document.getElementById("vkStaffTabs").onclick=async e=>{const btn=e.target.closest("[data-staff-tab]");if(!btn||!canAssignRoles()||!selectedStaff)return;const req=++extraRequest,target=selectedStaff,tab=btn.dataset.staffTab,extra=document.getElementById("vkStaffExtra");for(const b of document.querySelectorAll("[data-staff-tab]"))b.classList.toggle("secondary",b!==btn);staffCard.querySelector(".vkProfileColumns").hidden=tab!=="profile";staffCard.querySelector(".vkProfileFooter").hidden=tab!=="profile";extra.hidden=tab==="profile";extra.replaceChildren();if(tab==="profile")return;extra.textContent="Загрузка…";if(tab==="stats"){const name=staffCard.elements.player_name.value.trim();const weeks=await Promise.all([-3,-2,-1,0].map(async offset=>{const [start,end]=weeklyPeriod(weeklyToday(),offset);const r=await client.rpc("portal_weekly_submission_roster",{start_date:start,end_date:end});const ranked=(r.data||[]).filter(x=>x.approved_id).sort((a,b)=>Number(b.approved_points)-Number(a.approved_points));const person=ranked.find(x=>x.employee_id===target);return {start,end,error:r.error,score:person?{points:person.approved_points,place:1+ranked.filter(x=>Number(x.approved_points)>Number(person.approved_points)).length}:null};}));if(req!==extraRequest||target!==selectedStaff||!canAssignRoles())return;extra.replaceChildren();const max=Math.max(1,...weeks.map(w=>Number(w.score?.points)||0));for(const w of weeks){line(extra,w.start+" — "+w.end,w.error?"Ошибка":w.score?w.score.points+" баллов · №"+w.score.place:"Нет данных");if(w.score){const bar=document.createElement("progress");bar.max=max;bar.value=w.score.points;bar.style.width="100%";extra.append(bar);}}return;}const result=tab==="history"?await client.from("portal_profile_log").select("previous_values,new_values,changed_at").eq("target_id",target).order("changed_at",{ascending:false}).limit(50):await client.from("portal_reports").select("week_start,week_end,weekly_points,review_status").eq("author_id",target).eq("kind","weekly").is("deleted_at",null).order("week_start",{ascending:false}).limit(50);if(req!==extraRequest||target!==selectedStaff||!canAssignRoles())return;extra.replaceChildren();if(result.error||!result.data.length){extra.textContent=result.error?"Не удалось загрузить данные.":"Записей пока нет.";return;}for(const x of result.data){if(tab==="history"){const labels={name:"ФИО",rank:"Звание",static:"Статик",position:"Должность"};line(extra,new Date(x.changed_at).toLocaleString("ru-RU"),Object.keys(labels).filter(k=>x.previous_values?.[k]!==x.new_values?.[k]).map(k=>labels[k]+": "+(x.previous_values?.[k]||"—")+" → "+(x.new_values?.[k]||"—")).join("; "));}else line(extra,x.week_start+" — "+x.week_end,(x.weekly_points??"—")+" баллов · "+({approved:"Одобрен",pending:"На проверке",rejected:"Отклонён"}[x.review_status]||x.review_status));}};
  const updateServiceDuration=()=>{const today=new Date(); const iso=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).format(today); const field=staffCard.elements.joined_on; field.max=iso; const days=field.value?Math.floor((Date.parse(iso)-Date.parse(field.value))/86400000):null; document.getElementById("vkServiceDuration").textContent=days===null?"Срок службы не указан":days<0?"Дата не может быть в будущем":"Срок службы: "+days+" дн.";}; staffCard.elements.joined_on.oninput=updateServiceDuration;
- staffCard.onsubmit=async e=>{e.preventDefault(); if(!canAssignRoles()||!selectedStaff)return; const target=selectedStaff; const status=staffCard.querySelector("[role=status]"); const nextRole=staffCard.elements.staff_role.value||null; const changeRole=!staffCard.elements.staff_role.disabled&&nextRole!==selectedStaffRole; if(changeRole&&!window.confirm("Изменить роль сотрудника?"))return; const {error}=await client.rpc("portal_save_staff_card_with_join_date",{target_user:target,join_date:staffCard.elements.joined_on.value||null,change_rank:!staffCard.elements.staff_rank.disabled&&staffCard.elements.staff_rank.value!==selectedStaffRank,target_rank:staffCard.elements.staff_rank.value,player_position:staffCard.elements.player_position.value,change_role:changeRole,target_role:nextRole,player_name:staffCard.elements.player_name.value.trim(),player_static:staffCard.elements.player_static.value.trim(),warning_count:Number(staffCard.elements.warnings.value),vacation_note:staffCard.elements.vacation.value,activity_note:staffCard.elements.activity.value}); if(selectedStaff===target&&canAssignRoles()){status.textContent=error?"Не удалось сохранить.":"Карточка сохранена."; if(!error){selectedStaffRank=staffCard.elements.staff_rank.value; document.getElementById("vkStaffName").textContent=staffCard.elements.player_name.value.trim(); if(changeRole){selectedStaffRole=nextRole; document.getElementById("vkRosterOpen").click();}}}};
+ staffCard.onsubmit=async e=>{e.preventDefault(); if(!canAssignRoles()||!selectedStaff)return; const target=selectedStaff; const status=staffCard.querySelector("[role=status]"); const nextRole=accessRole(staffCard.elements.staff_role.value)||null; const changeRole=!staffCard.elements.staff_role.disabled&&nextRole!==(accessRole(selectedStaffRole)||null); if(changeRole&&!window.confirm("Изменить роль сотрудника?"))return; const {error}=await client.rpc("portal_save_staff_card_with_join_date",{target_user:target,join_date:staffCard.elements.joined_on.value||null,change_rank:!staffCard.elements.staff_rank.disabled&&staffCard.elements.staff_rank.value!==selectedStaffRank,target_rank:staffCard.elements.staff_rank.value,player_position:staffCard.elements.player_position.value,change_role:changeRole,target_role:nextRole,player_name:staffCard.elements.player_name.value.trim(),player_static:staffCard.elements.player_static.value.trim(),warning_count:Number(staffCard.elements.warnings.value),vacation_note:staffCard.elements.vacation.value,activity_note:staffCard.elements.activity.value}); if(selectedStaff===target&&canAssignRoles()){status.textContent=error?"Не удалось сохранить.":"Карточка сохранена."; if(!error){selectedStaffRank=staffCard.elements.staff_rank.value; document.getElementById("vkStaffName").textContent=staffCard.elements.player_name.value.trim(); if(changeRole){selectedStaffRole=nextRole; document.getElementById("vkRosterOpen").click();}}}};
  document.getElementById("portalOpenLeadership").addEventListener("click", () => {
   if (!canOpenRoleDirectory()) return;
   showAssignments();
