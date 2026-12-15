@@ -555,7 +555,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .vkAuth[hidden]{display:none}
 #portalAuthStatus{color:#f3cd89}
 .portalLoginCard{min-width:0}
-</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style></head>
+</style><style>.headerMode{flex-wrap:wrap;max-width:100%}.headerMode button{white-space:normal;flex:auto}#portalAssignments{overflow-x:auto}.roleAssignment select{min-width:170px}</style><style>#portalAssignments td:nth-child(2) button{display:block;margin:6px 0;font-size:13px;white-space:normal}#portalAssignments td p{font-size:13px;color:var(--muted);margin:7px 0}#signup{gap:10px}</style></head>
 <body>
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle" hidden>
@@ -568,6 +568,17 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
   <button class="action" disabled>Войти</button>
   <button type="button" class="linkBtn" id="openReset">Первый вход или забыли пароль?</button>
+  <button type="button" class="action secondary" id="openSignup">Зарегистрироваться</button>
+ </form>
+ <form id="signup" hidden class="vkAuth" method="post">
+  <p>Заявка на доступ к порталу ВК</p>
+  <label>Имя и фамилия в игре<input required name="player" maxlength="100" placeholder="Иван Петров"></label>
+  <label>Статик<input name="login" required maxlength="40" autocomplete="username" autocapitalize="off"></label>
+  <label>Пароль<input required name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="От 6 символов"></label>
+  <label>Повторите пароль<input required name="repeat" type="password" autocomplete="new-password" minlength="6" maxlength="72"></label>
+  <p>Доступ откроется после проверки руководством. Сохраните пароль. Без привязанной почты восстановление по письму недоступно.</p>
+  <button class="action" disabled>Отправить заявку</button>
+  <button type="button" class="linkBtn" id="cancelSignup">Вернуться ко входу</button>
  </form>
  <form class="vkAuth" id="resetLogin" hidden method="post">
   <p>Укажите почту, привязанную к вашему аккаунту. По ссылке из письма задайте пароль. Если у вас нет профиля или статика, обратитесь к руководству.</p>
@@ -675,7 +686,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <section id="portalLeadership" class="page panel" hidden>
  <div class="row"><h2>Пользователи и роли</h2><button id="portalCloseLeadership" class="action secondary" type="button">К отчётам за неделю</button></div>
  <label class="roleSearch">Поиск пользователей <input id="portalRoleSearch" type="search" placeholder="Имя, статик, роль или Discord ID"></label>
- <label><input id="pendingRolesOnly" type="checkbox"> Только ожидающие назначения</label><p id="portalRoleStatus" role="status"></p><div id="portalAssignments"></div>
+ <label><input id="pendingRolesOnly" type="checkbox"> Ожидают назначения или привязки</label><p id="portalRoleStatus" role="status"></p><div id="portalAssignments"></div>
 </section>
 <section id="portalRules" class="page panel" hidden>
  <h2>Критерии и баллы</h2>
@@ -1707,6 +1718,7 @@ const authLoading = document.getElementById("portalLoading");
 const shell = document.querySelector(".shell");
 const message = document.getElementById("portalAuthStatus");
 const loginForm=document.getElementById("staticLogin");
+const signup=document.getElementById("signup");
 const resetForm=document.getElementById("resetLogin");
 const recoveryLink=new URLSearchParams(location.hash.slice(1)).get("type")==="recovery";
 const pending = document.getElementById("portalPending");
@@ -1802,6 +1814,7 @@ function fillProfileForm(form, data){
  const savedRank = (data.game_rank || "").trim().toLocaleLowerCase("ru").replace(/[‐‑–—]/g, "-");
  form.elements.player_rank.value = profileRanks.find((rank) => rank.toLocaleLowerCase("ru") === savedRank) || "";
  form.elements.player_static.value = data.game_static || "";
+ form.elements.player_static.readOnly = form===selfProfileForm && !canAssignRoles();
 }
 function allowedPromotionRanks(currentRank){
  const current = profileRanks.findIndex((rank) => rank.toLocaleLowerCase("ru") === currentRank.trim().toLocaleLowerCase("ru"));
@@ -2144,7 +2157,7 @@ async function showAccount(session){
  leadership.hidden = true;
  assignments.replaceChildren();
  accountControls.hidden = !session;
- loginForm.hidden = Boolean(session); resetForm.hidden=true; loginForm.reset(); document.getElementById("setPassword").reset();
+ signup.reset(); signup.hidden=true; loginForm.hidden = Boolean(session); resetForm.hidden=true; loginForm.reset(); document.getElementById("setPassword").reset();
  pending.hidden = true;
  document.getElementById("vkRegistration").hidden=true;
  message.textContent = "";
@@ -2225,15 +2238,16 @@ async function showAccount(session){
 const roleSearch = document.getElementById("portalRoleSearch");
 const roleStatus = document.getElementById("portalRoleStatus");
 
+let openManualProfile;
 async function showAssignments(){
  if (!canOpenRoleDirectory()) return;
  const version = stateVersion;
  leadership.hidden = false;
  assignments.replaceChildren();
  roleStatus.textContent = "Загрузка…";
- const {data,error} = await client.rpc("portal_role_directory");
+ const [{data,error},review] = await Promise.all([client.rpc("portal_role_directory"),client.rpc("vk_requests")]);
  if (version !== stateVersion || !canOpenRoleDirectory() || leadership.hidden) return;
- if (error) {
+ if (error || review.error) {
   roleStatus.textContent = "Не удалось загрузить пользователей.";
   return;
  }
@@ -2241,7 +2255,10 @@ async function showAssignments(){
  table.className = "fakeTable";
  table.innerHTML = "<thead><tr><th>Пользователь</th><th>Игровое имя / статик</th><th>Роль</th><th>Звание</th><th>Последний вход</th></tr></thead><tbody></tbody>";
  const rows = [];
+ const requests=new Map(review.data.map(item=>[item.account,item]));
  for (const account of data) {
+  const request=requests.get(account.user_id);
+  if(request?.rejected) continue;
   const row = table.tBodies[0].insertRow();
   const identity = row.insertCell();
   identity.append(account.discord_name);
@@ -2253,6 +2270,35 @@ async function showAssignments(){
   }
   const profile = row.insertCell();
   profile.textContent = [account.game_name,account.game_static].filter(Boolean).join(" / ") || "—";
+  const needsReview=request && !request.linked && account.game_static?.trim();
+  const mayReview=needsReview && accountId!==account.user_id && !request.blocked;
+  async function decide(decision,grant_role=null){
+   if(version!==stateVersion||!canAssignRoles())return;
+   const action=decision==="reject"?"Отклонить заявку и освободить статик":decision==="link"?"Привязать дело «"+request.card_name+"»":"Создать личное дело";
+   if(!confirm(action+" для "+account.game_name+" ("+account.game_static+")"+(grant_role?" и назначить роль «"+roles[grant_role]+"»":"")+"? Сначала проверьте владельца статика в игре."))return;
+   row.querySelectorAll("button,select").forEach(control=>control.disabled=true);
+   const {error}=await client.rpc("vk_review",{target:account.user_id,expected_static:account.game_static,expected_card:request.card,decision,grant_role});
+   if(version!==stateVersion||!canAssignRoles())return;
+   await showAssignments();
+   roleStatus.textContent=error?"Не удалось обработать заявку. Проверьте текущее дело и права доступа.":decision==="reject"?"Заявка отклонена.":"Личное дело привязано.";
+  }
+  function recordButton(label,onClick){
+   const b=document.createElement("button"); b.type="button";b.className="action secondary";b.textContent=label;b.onclick=onClick;profile.append(b);
+  }
+  if(request){
+   const note=document.createElement("p");
+   note.textContent=request.linked?"Дело привязано":!needsReview?"Статик не заполнен":request.blocked?"Дело в архиве":request.card?"Найдено дело": "Нужно создать дело";
+   profile.append(note);
+   if(request.card) recordButton("Открыть дело · "+request.card_name,async()=>{
+    const result=await client.from("portal_manual_staff").select("*").eq("id",request.card).single();
+    if(version!==stateVersion||!canAssignRoles())return;
+    if(result.error){roleStatus.textContent="Обновите список.";return}
+    openManualProfile(result.data);
+   });
+   if(mayReview && account.staff_role)recordButton(request.card?"Подтвердить привязку":"Создать и привязать",()=>decide(request.card?"link":"create"));
+   if(needsReview && !account.staff_role)recordButton("Отклонить",()=>decide("reject"));
+   if(needsReview && accountId===account.user_id)profile.append("Подтверждает другой руководитель");
+  }
   const cell = row.insertCell();
   const assignedRole = accessRole(account.staff_role);
   cell.textContent = roles[assignedRole] || "Ожидает назначения";
@@ -2260,7 +2306,7 @@ async function showAssignments(){
   const owner = accountId === "7f0f52b7-7f50-45f5-97df-334861fdb4a0";
   const canEdit = canAssignRoles() && account.user_id !== accountId && account.user_id !== "7f0f52b7-7f50-45f5-97df-334861fdb4a0" &&
    (owner || roleLevel(account.staff_role) < roleLevel(accountRole));
-  if (canEdit || setup) {
+  if ((canEdit || setup) && (account.staff_role || mayReview || request?.linked)) {
    const controls = document.createElement("div");
    controls.className = "roleAssignment";
    const select = document.createElement("select");
@@ -2272,12 +2318,13 @@ async function showAssignments(){
    button.type = "button";
    button.className = "action secondary";
    select.value = setup ? "" : assignedRole;
-   button.textContent = setup || !account.staff_role ? "Выдать" : "Сохранить";
+   button.textContent = !account.staff_role && needsReview ? (request.card?"Привязать и выдать":"Создать дело и выдать") : !account.staff_role?"Выдать":"Сохранить";
    button.disabled = true;
    select.addEventListener("change", () => { button.disabled = !select.value || select.value === assignedRole; });
    button.addEventListener("click", async () => {
     if (version !== stateVersion || !canOpenRoleDirectory() || !available.includes(select.value)) return;
     const selectedRole = select.value;
+    if(!account.staff_role && needsReview)return decide(request.card?"link":"create",selectedRole);
     if (!window.confirm("Назначить роль «"+roles[selectedRole]+"» пользователю "+account.discord_name+"?")) return;
     select.disabled = button.disabled = true;
     const {error} = await client.rpc("portal_assign_role",{target_user:account.user_id,target_role:selectedRole});
@@ -2352,7 +2399,7 @@ async function showAssignments(){
    rankCell.append(controls);
   }
   row.insertCell().textContent = account.last_sign_in ? new Date(account.last_sign_in).toLocaleString("ru-RU") : "—";
-  rows.push({row,pending:!account.staff_role,search:[roles[assignedRole],account.discord_name,account.discord_id,account.game_name,account.game_static].join(" ").toLocaleLowerCase("ru")});
+  rows.push({row,pending:!account.staff_role || needsReview,search:[roles[assignedRole],account.discord_name,account.discord_id,account.game_name,account.game_static].join(" ").toLocaleLowerCase("ru")});
  }
  function filter(){
   const query = roleSearch.value.trim().toLocaleLowerCase("ru");
@@ -3611,6 +3658,32 @@ async function init(){
   loginForm.reset();
   (showReset ? resetForm : loginForm).querySelector("input").focus();
  };
+ document.getElementById("openSignup").onclick=()=>{
+  message.textContent=""; loginForm.hidden=true; loginForm.reset(); signup.hidden=false; signup.elements.player.focus();
+ };
+ document.getElementById("cancelSignup").onclick=()=>{signup.hidden=true;signup.reset();changeForm(false)};
+ signup.querySelector("button").disabled=false;
+ signup.onsubmit=async e=>{
+  e.preventDefault();
+  const {player,login,password,repeat}=signup.elements;
+  const name=player.value.trim().replace(/\s+/g," ");
+  if(name.split(" ").length!==2){message.textContent="Введите имя и фамилию через пробел.";return}
+  if(!/^[\p{L}\p{N} -]+$/u.test(login.value)||!login.value.replace(/[ -]/g,"")){message.textContent="Проверьте статик.";return}
+  if(password.value!==repeat.value){message.textContent="Пароли не совпадают.";return}
+  if(Array.from(password.value).length<6||new TextEncoder().encode(password.value).length>72){message.textContent="Пароль должен содержать от 6 символов и занимать до 72 байт.";return}
+  const submit=signup.querySelector("button");
+  submit.disabled=true;
+  message.textContent="Отправляем заявку…";
+  try{
+   const {data,error}=await client.functions.invoke("portal-static-login",{body:{action:"register",name,login:login.value.trim(),password:password.value}});
+   if(signup.hidden)return;
+   if(!data?.pending){
+    message.textContent=error?.context?.status===409?"Статик уже занят или превышен лимит заявок. Обратитесь к руководству.":error?.context?.status===400?"Проверьте данные и пароль.":"Заявка не отправлена. Попробуйте позже.";return;
+   }
+   const key=login.value.trim(); signup.reset(); signup.hidden=true; changeForm(false);loginForm.elements.login.value=key;
+   message.textContent="Заявка отправлена. Дождитесь подтверждения руководства и войдите по статику и паролю.";
+  }catch{message.textContent="Ошибка соединения."}finally{submit.disabled=false}
+ };
  document.getElementById("openReset").onclick=()=>changeForm(true);
  document.getElementById("backLogin").onclick=()=>changeForm(false);
  loginForm.onsubmit=async event=>{
@@ -3682,7 +3755,7 @@ async function init(){
  const loadManual=async()=>{if(!canAssignRoles())return;const req=++manualReq;const [week,weekEnd]=weeklyPeriod(weeklyToday(),Number(manualWeek.value));document.getElementById("mwPeriodDate").textContent=[week,weekEnd].map(d=>String(d).split("-").reverse().join(".")).join(" — ");const [currentWeek]=weeklyPeriod(weeklyToday(),0);const [people,entries,rules,saved]=await Promise.all([client.from("portal_manual_staff").select("*").order("full_name"),client.from("portal_manual_activity").select("employee_id,action_id,delta").eq("week_start",week).limit(10000),client.rpc("portal_report_rules"),client.from("portal_manual_report_status").select("employee_id").eq("week_start",currentWeek)]);if(req!==manualReq||!canAssignRoles())return;if(people.error||entries.error||rules.error||saved.error){manualStatus.textContent="Не удалось загрузить журнал.";return;}manualPeople=people.data;manualEntries=entries.data;const rule=(rules.data||[]).filter(r=>r.week_start<=week).sort((a,b)=>b.week_start.localeCompare(a.week_start))[0];manualActions=rule?.actions||[];const oldP=manualPerson.value,oldA=manualAction.value;manualPerson.replaceChildren();manualAction.replaceChildren();const list=document.getElementById("manualList");list.replaceChildren();const savePerson=document.getElementById("manualSavePerson"),previousSave=savePerson.value;savePerson.replaceChildren();for(const p of manualPeople){if(p.service_status!=="dismissed")manualOption(savePerson,p.id,p.full_name+" · "+p.player_static);if(p.service_status!=="dismissed")manualOption(manualPerson,p.id,p.full_name+" · "+p.player_static);const line=document.createElement("button");line.type="button";line.className="manualPersonCard";const el=(tag,cls,value)=>{const n=document.createElement(tag);n.className=cls;n.textContent=value;return n;};const head=el("span","mpHead",""),avatar=el("span","mpAvatar",p.full_name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()),identity=el("span","mpIdentity","");identity.append(el("strong","mpName",p.full_name),el("span","mpMuted",[p.rank,p.player_static].filter(Boolean).join(" · ")),el("span","mpPosition",p.position));head.append(avatar,identity);const details=el("span","mpDetails",""),statusNames={active:"На службе",vacation:"Отпуск",inactive:"Неактив",intern:"Стажировка",dismissed:"Уволен"},sent=saved.data.some(x=>x.employee_id===p.id);for(const [label,value,cls] of [["Статус",statusNames[p.service_status]||"На службе",p.service_status==="active"?"mpGood":"mpMuted"],["Отчёт",sent?"Отправлен":"Не отправлен",sent?"mpGood":"mpBad"],["Выговоры",String(p.warnings||0),p.warnings?"mpBad":""]]){const cell=el("span","mpCell","");cell.append(el("span","mpMuted",label),el("strong",cls,value));details.append(cell);}line.append(head,details,el("span","mpFooter","Личное дело →"));line.onclick=()=>openManualProfile(p);if(p.service_status==="dismissed"){let archive=list.querySelector("#manualDismissedArchive");if(!archive){archive=document.createElement("details");archive.id="manualDismissedArchive";const caption=document.createElement("summary");caption.textContent="Архив уволенных сотрудников";archive.append(caption);list.append(archive);}archive.append(line);}else list.insertBefore(line,list.querySelector("#manualDismissedArchive"));}if([...savePerson.options].some(o=>o.value===previousSave))savePerson.value=previousSave;for(const a of manualActions)manualOption(manualAction,a.id,a.title);if(manualPeople.some(p=>p.id===oldP))manualPerson.value=oldP;if(manualActions.some(a=>a.id===oldA))manualAction.value=oldA;manualStatus.textContent="Сотрудников в составе: "+manualPeople.filter(p=>p.service_status!=="dismissed").length;manualRender();};
  manualForm.onsubmit=async e=>{e.preventDefault();if(!canAssignRoles()||manualBusy)return;manualBusy=true;try{const payload=Object.fromEntries(new FormData(manualForm));payload.player_static=payload.player_static.trim();if(!payload.joined_on)delete payload.joined_on;const {error}=await client.from("portal_manual_staff").insert(payload);if(error){if(error.code==="23505"){manualStatus.textContent="Сотрудник с таким статиком уже существует.";return;}throw error;}manualForm.reset();document.getElementById("manualAddPanel").open=false;await loadManual();}catch{manualStatus.textContent="Не удалось добавить сотрудника.";}finally{manualBusy=false;manualRender();}};
  document.getElementById("vkManualOpen").onclick=()=>{if(!staffCommandRoles.includes(accountRole))return;staffView="leadership";updatePortalMode();document.getElementById("vkManualWork").hidden=false;go("vkManualWork");loadManual();}; const manualObserver=new MutationObserver(()=>{document.getElementById("manualWorkStatus").textContent=manualStatus.textContent;});manualObserver.observe(manualStatus,{childList:true,characterData:true,subtree:true}); const summaryWeek=document.getElementById("summaryWeek");let summaryRequest=0;const loadSummary=async()=>{if(!canAssignRoles())return;const req=++summaryRequest;const field=document.getElementById("manualSummary"),status=document.getElementById("summaryStatus");field.value="";document.getElementById("wsAnalytics").hidden=true;document.getElementById("manualSummaryCopy").disabled=true;status.textContent="Загрузка…";const [start,end]=weeklyPeriod(weeklyToday(),Number(summaryWeek.value));const [scores,rules]=await Promise.all([client.rpc("portal_manual_weekly_scores",{selected_week:start}),client.rpc("portal_report_rules")]);if(req!==summaryRequest||!canAssignRoles())return;if(scores.error||rules.error){status.textContent="Не удалось загрузить сводку.";return;}const rule=(rules.data||[]).filter(r=>r.week_start<=start).sort((a,b)=>b.week_start.localeCompare(a.week_start))[0];if(!rule){status.textContent="Не найдены критерии недели.";return;}const excluded=(id,title)=>String(id)==="7"||/^участие в призыве$/iu.test(String(title||"").trim());const counts=new Map((rule.actions||[]).filter(a=>!excluded(a.id,a.title)).map(a=>[String(a.id),{title:a.title,count:0}]));for(const p of scores.data||[])for(const item of p.items||[]){if(excluded(item.id,item.title))continue;const id=String(item.id),entry=counts.get(id)||{title:item.title,count:0};entry.count+=Number(item.count);counts.set(id,entry);}const sorted=[...counts.values()].filter(x=>x.count>0).sort((a,b)=>b.count-a.count||String(a.title).localeCompare(String(b.title),"ru"));const total=sorted.reduce((sum,x)=>sum+x.count,0),max=Math.max(1,...sorted.map(x=>x.count));document.getElementById("wsPeriod").textContent=start+" — "+end;document.getElementById("wsTotal").textContent=String(total);const rows=document.getElementById("wsRows");rows.replaceChildren();if(!sorted.length){const empty=document.createElement("div");empty.className="wsMuted";empty.textContent="За выбранную неделю выполненных работ нет.";rows.append(empty);}for(const x of sorted){const row=document.createElement("div"),line=document.createElement("div"),label=document.createElement("span"),number=document.createElement("strong"),track=document.createElement("div"),fill=document.createElement("div");line.className="wsLine";label.textContent=x.title;number.textContent=String(x.count);line.append(label,number);track.className="wsTrack";fill.className="wsFill";fill.style.width=Math.max(0,Math.min(100,x.count/max*100))+"%";track.append(fill);row.append(line,track);rows.append(row);}document.getElementById("wsAnalytics").hidden=false;document.getElementById("manualSummaryCopy").disabled=false;field.value=["Сводка работы Военкомата",start+" — "+end,"",...sorted.map(x=>x.title+": "+x.count),"","Всего выполнено работ: "+total].join("\n");status.textContent="Общие результаты комиссариата";};document.getElementById("vkSummaryOpen").onclick=()=>{if(!canAssignRoles())return;document.getElementById("vkSummary").hidden=false;go("vkSummary");loadSummary();};summaryWeek.onchange=loadSummary;document.getElementById("manualSummaryCopy").onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById("manualSummary").value);}catch{const field=document.getElementById("manualSummary");field.closest("details").open=true;field.select();}};const manualProfile=document.getElementById("manualProfileForm");let manualProfileId=null;
- const renderStaffHero=p=>{const set=(id,v)=>document.getElementById(id).textContent=v;set("manualProfileTitle",p.full_name);set("spAvatar",String(p.full_name||"").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"—");set("spPosition",[p.rank,p.position].filter(Boolean).join(" · "));set("spStatus",({active:"● На службе",vacation:"● Отпуск",inactive:"● Неактив",intern:"● Стажировка",dismissed:"● Уволен"})[p.service_status]||"—");document.getElementById("spStatus").style.color=p.service_status==="active"?"#80c7a6":"#aab9ca";set("spWarnings",p.warnings??0);set("spStatic",p.player_static||"—");set("spJoined",p.joined_on?String(p.joined_on).split("-").reverse().join("."):"—");set("spVacation",p.vacation||"Нет");set("spActivity",p.activity||"Не указан");};const openManualProfile=async p=>{if(!canAssignRoles())return;manualProfileId=p.id;for(const k of ["full_name","player_static","rank","position","joined_on","warnings","vacation","activity","service_status"])manualProfile.elements[k].value=p[k]??(k==="warnings"?0:"");renderStaffHero(p);document.getElementById("manualDismiss").hidden=p.service_status==="dismissed";document.getElementById("manualDismissStatus").textContent="";document.getElementById("spEdit").open=false;document.getElementById("spPoints").textContent="—";document.getElementById("spWorks").textContent="—";const report=document.getElementById("spReport");report.dataset.saved="false";report.textContent="Загрузка статуса отчёта…";manualProfile.querySelector("[role=status]").textContent="";document.getElementById("manualStaffProfile").hidden=false;go("manualStaffProfile");const stats=document.getElementById("manualProfileStats");stats.textContent="Загрузка статистики…";const [profileWeek]=weeklyPeriod(weeklyToday(),0);const [{data,error},saved]=await Promise.all([client.rpc("portal_manual_person_statistics",{target_employee:p.id}),client.from("portal_manual_report_status").select("employee_id").eq("week_start",profileWeek).eq("employee_id",p.id)]);if(manualProfileId!==p.id||!canAssignRoles())return;report.dataset.saved=String(!saved.error&&!!saved.data?.length);report.textContent=saved.error?"Не удалось загрузить статус отчёта":saved.data?.length?"✓ Еженедельный отчёт сдан":"Еженедельный отчёт не сдан";if(error){stats.textContent="Не удалось загрузить статистику.";return;}const [week]=weeklyPeriod(weeklyToday(),0),month=week.slice(0,7);const currentRows=data.filter(x=>x.week===week);document.getElementById("spPoints").textContent=String(currentRows.reduce((n,x)=>n+Number(x.points),0));document.getElementById("spWorks").textContent=String(currentRows.reduce((n,x)=>n+x.items.reduce((a,i)=>a+Number(i.count),0),0));const periods=[["Неделя",currentRows],["Месяц (по неделям)",data.filter(x=>x.week.slice(0,7)===month)],["Весь период",data]];stats.replaceChildren();for(const [label,rows] of periods){const line=document.createElement("p");line.textContent=label+": "+rows.reduce((n,x)=>n+Number(x.points),0)+" балл. · "+rows.reduce((n,x)=>n+x.items.reduce((a,i)=>a+Number(i.count),0),0)+" работ";stats.append(line);}for(const x of data){const line=document.createElement("p");line.textContent=x.week+" — "+x.points+" балл. · "+x.items.map(i=>i.title+": "+i.count).join("; ");stats.append(line);}};
+ const renderStaffHero=p=>{const set=(id,v)=>document.getElementById(id).textContent=v;set("manualProfileTitle",p.full_name);set("spAvatar",String(p.full_name||"").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"—");set("spPosition",[p.rank,p.position].filter(Boolean).join(" · "));set("spStatus",({active:"● На службе",vacation:"● Отпуск",inactive:"● Неактив",intern:"● Стажировка",dismissed:"● Уволен"})[p.service_status]||"—");document.getElementById("spStatus").style.color=p.service_status==="active"?"#80c7a6":"#aab9ca";set("spWarnings",p.warnings??0);set("spStatic",p.player_static||"—");set("spJoined",p.joined_on?String(p.joined_on).split("-").reverse().join("."):"—");set("spVacation",p.vacation||"Нет");set("spActivity",p.activity||"Не указан");};openManualProfile=async p=>{if(!canAssignRoles())return;manualProfileId=p.id;for(const k of ["full_name","player_static","rank","position","joined_on","warnings","vacation","activity","service_status"])manualProfile.elements[k].value=p[k]??(k==="warnings"?0:"");renderStaffHero(p);document.getElementById("manualDismiss").hidden=p.service_status==="dismissed";document.getElementById("manualDismissStatus").textContent="";document.getElementById("spEdit").open=false;document.getElementById("spPoints").textContent="—";document.getElementById("spWorks").textContent="—";const report=document.getElementById("spReport");report.dataset.saved="false";report.textContent="Загрузка статуса отчёта…";manualProfile.querySelector("[role=status]").textContent="";document.getElementById("manualStaffProfile").hidden=false;go("manualStaffProfile");const stats=document.getElementById("manualProfileStats");stats.textContent="Загрузка статистики…";const [profileWeek]=weeklyPeriod(weeklyToday(),0);const [{data,error},saved]=await Promise.all([client.rpc("portal_manual_person_statistics",{target_employee:p.id}),client.from("portal_manual_report_status").select("employee_id").eq("week_start",profileWeek).eq("employee_id",p.id)]);if(manualProfileId!==p.id||!canAssignRoles())return;report.dataset.saved=String(!saved.error&&!!saved.data?.length);report.textContent=saved.error?"Не удалось загрузить статус отчёта":saved.data?.length?"✓ Еженедельный отчёт сдан":"Еженедельный отчёт не сдан";if(error){stats.textContent="Не удалось загрузить статистику.";return;}const [week]=weeklyPeriod(weeklyToday(),0),month=week.slice(0,7);const currentRows=data.filter(x=>x.week===week);document.getElementById("spPoints").textContent=String(currentRows.reduce((n,x)=>n+Number(x.points),0));document.getElementById("spWorks").textContent=String(currentRows.reduce((n,x)=>n+x.items.reduce((a,i)=>a+Number(i.count),0),0));const periods=[["Неделя",currentRows],["Месяц (по неделям)",data.filter(x=>x.week.slice(0,7)===month)],["Весь период",data]];stats.replaceChildren();for(const [label,rows] of periods){const line=document.createElement("p");line.textContent=label+": "+rows.reduce((n,x)=>n+Number(x.points),0)+" балл. · "+rows.reduce((n,x)=>n+x.items.reduce((a,i)=>a+Number(i.count),0),0)+" работ";stats.append(line);}for(const x of data){const line=document.createElement("p");line.textContent=x.week+" — "+x.points+" балл. · "+x.items.map(i=>i.title+": "+i.count).join("; ");stats.append(line);}};
  document.getElementById("manualDismiss").onclick=async()=>{if(!canAssignRoles()||!manualProfileId)return;const id=manualProfileId,button=document.getElementById("manualDismiss"),status=document.getElementById("manualDismissStatus");if(button.disabled||!window.confirm("Удалить сотрудника "+manualProfile.elements.full_name.value+" из действующего состава? История работы сохранится в архиве."))return;button.disabled=true;try{const {error}=await client.from("portal_manual_staff").update({service_status:"dismissed"}).eq("id",id).select("id").single();if(error)throw error;if(manualProfileId===id){manualProfileId=null;document.getElementById("vkRosterOpen").click();}}catch{status.textContent="Не удалось удалить сотрудника. Проверьте права доступа.";}finally{button.disabled=false;}};
  document.getElementById("manualProfileBack").onclick=()=>document.getElementById("vkRosterOpen").click();
  manualProfile.onsubmit=async e=>{e.preventDefault();if(!canAssignRoles()||!manualProfileId)return;const id=manualProfileId,button=manualProfile.querySelector("button[type=submit]"),status=manualProfile.querySelector("[role=status]");button.disabled=true;try{const payload=Object.fromEntries(new FormData(manualProfile));delete payload.player_static;payload.warnings=Number(payload.warnings);payload.joined_on=payload.joined_on||null;const {data,error}=await client.from("portal_manual_staff").update(payload).eq("id",id).select().single();if(error)throw error;if(manualProfileId===id){status.textContent="Сохранено.";renderStaffHero(data);}await loadManual();}catch{status.textContent="Не удалось сохранить личное дело.";}finally{button.disabled=false;}};
