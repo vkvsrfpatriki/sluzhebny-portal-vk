@@ -567,8 +567,9 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <label>Статик<input name="login" autocomplete="username" required maxlength="40" autocapitalize="off" spellcheck="false"></label>
   <label>Пароль<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
   <button class="action" disabled>Войти</button>
-  <button type="button" class="linkBtn" id="openReset">Первый вход или забыли пароль?</button>
+  <button type="button" class="linkBtn" id="openReset">Забыли пароль?</button>
   <button type="button" class="action secondary" id="openSignup">Зарегистрироваться</button>
+  <button type="button" class="linkBtn" id="firstAccess">Первый вход · задать пароль</button>
  </form>
  <form id="signup" hidden class="vkAuth" method="post">
   <p>Заявка на доступ к порталу ВК</p>
@@ -576,12 +577,13 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <label>Статик<input name="login" required maxlength="40" autocomplete="username" autocapitalize="off"></label>
   <label>Пароль<input required name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="От 6 символов"></label>
   <label>Повторите пароль<input required name="repeat" type="password" autocomplete="new-password" minlength="6" maxlength="72"></label>
-  <p>Доступ откроется после проверки руководством. Сохраните пароль. Для сброса пароля обратитесь к руководителю.</p>
+  <p>После одобрения заявки нажмите «Войти». Для первого входа нужны только статик и пароль, который вы задаёте сейчас.</p>
   <button class="action" disabled>Отправить заявку</button>
   <button type="button" class="linkBtn" id="cancelSignup">Вернуться ко входу</button>
  </form>
  <form class="vkAuth" id="resetLogin" hidden method="post">
-  <p>Попросите руководителя проверить ваш статик в игре и выдать одноразовый код. Он действует 15 минут. Владелец портала может использовать свой резервный код.</p>
+  <h2 id="accessTitle">Восстановление пароля</h2>
+  <p id="accessHint"></p>
   <label>Статик<input name="login" required maxlength="40" autocomplete="username"></label>
   <label>Одноразовый код<input name="code" required maxlength="40" autocomplete="one-time-code" placeholder="Вставьте код" spellcheck="false" autocapitalize="off"></label>
   <label>Новый пароль<input name="password" type="password" minlength="6" maxlength="72" autocomplete="new-password" placeholder="От 6 символов" required></label>
@@ -2317,7 +2319,7 @@ async function showAssignments(){
   const canEdit = canAssignRoles() && account.user_id !== accountId && account.user_id !== "7f0f52b7-7f50-45f5-97df-334861fdb4a0" &&
    (owner || roleLevel(account.staff_role) < roleLevel(accountRole));
   if(canEdit && account.staff_role && account.game_static?.trim()){
-   recordButton("Выдать код сброса",async event=>{
+   recordButton("Выдать код для пароля",async event=>{
     const button=event.currentTarget;
     if(!canAssignRoles() || version!==stateVersion || button.disabled)return;
     if(!confirm("Вы проверили личность в игре? Выдать код для "+account.game_name+" ("+account.game_static+")? Предыдущий код перестанет действовать."))return;
@@ -3709,8 +3711,23 @@ async function init(){
    message.textContent="Заявка отправлена. Дождитесь подтверждения руководства и войдите по статику и паролю.";
   }catch{message.textContent="Ошибка соединения."}finally{submit.disabled=false}
  };
- document.getElementById("openReset").onclick=()=>changeForm(true);
- document.getElementById("backLogin").onclick=()=>changeForm(false);
+ const showPasswordSetup=first=>{
+  resetForm.dataset.mode=first?"first":"reset";
+  document.getElementById("accessTitle").textContent=first?"Первый вход":"Восстановление пароля";
+  document.getElementById("accessHint").textContent=first
+   ?"Если аккаунт уже создан, а пароля ещё нет, попросите у руководителя код для пароля. Он действует 15 минут. Если вы выбрали пароль при регистрации, вернитесь ко входу и введите его после одобрения заявки."
+   :"Попросите у руководителя одноразовый код. Он действует 15 минут. Владелец портала может использовать свой резервный код.";
+  resetForm.querySelector("button.action").textContent=first?"Задать пароль":"Сохранить пароль";
+  changeForm(true);
+ };
+ document.getElementById("firstAccess").onclick=()=>showPasswordSetup(true);
+ document.getElementById("openReset").onclick=()=>showPasswordSetup(false);
+ document.getElementById("backLogin").onclick=()=>{
+  const key=resetForm.elements.login.value.trim();
+  changeForm(false);
+  loginForm.elements.login.value=key;
+  if(key)loginForm.elements.password.focus();
+ };
  loginForm.onsubmit=async event=>{
   event.preventDefault();
   const button=loginForm.querySelector("button");
@@ -3749,7 +3766,8 @@ async function init(){
    }
    changeForm(false);
    loginForm.elements.login.value=login;
-   message.textContent="Пароль изменён. Войдите с новым паролем.";
+   message.textContent=resetForm.dataset.mode==="first"?"Пароль создан. Введите его и нажмите «Войти».":"Пароль изменён. Войдите с новым паролем.";
+   loginForm.elements.password.focus();
   }catch{message.textContent="Проверьте соединение и повторите попытку."}
   finally{button.disabled=false}
  };
