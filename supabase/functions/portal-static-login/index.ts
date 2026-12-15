@@ -15,9 +15,19 @@ Deno.serve(async req => {
   if(req.method==="OPTIONS") return new Response(null,{headers});
   if(req.method!=="POST" || !req.headers.get("content-type")?.startsWith("application/json")) return reject(400);
   try {
-    const {login,password,action,name}=await req.json();
+    const {login,password,action,name,code}=await req.json();
     if(typeof login!=="string" || !login.trim() || login.length>40 ||
        typeof password!=="string" || !password || password.length>256) return reject(400);
+    if(action==="reset"){
+      if(typeof code!=="string" || !/^[a-f0-9]{24}$/.test(code) ||
+         Array.from(password).length<6 || new TextEncoder().encode(password).length>72) return reject(400);
+      const ticket=await admin.rpc("vk_redeem_reset",{s:login,token:code});
+      if(ticket.error) return reject(503);
+      if(!ticket.data) return reject(401);
+      const update=await admin.auth.admin.updateUserById(ticket.data,{password});
+      if(update.error) return reject(422);
+      return Response.json({changed:true},{headers});
+    }
     if(action==="register"){
       if(typeof name!=="string" || name.length>100 || !/^\S+\s+\S+$/u.test(name.trim()) ||
          !/^[\p{L}\p{N} -]+$/u.test(login) || !login.replace(/[ -]/g,"") ||
