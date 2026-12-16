@@ -2003,6 +2003,12 @@ function canOpenRoleDirectory(){
 }
 function updatePortalMode(){
  const leadershipMode = canAssignRoles();
+ if (leadershipMode) {
+  ["vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary","portalReportsQueue","portalPromotionQueue","portalLeadership","portalRules","portalPayroll"].forEach((id) => {
+   const page = document.getElementById(id);
+   if (page) page.hidden = false;
+  });
+ }
  document.getElementById("vkRosterOpen").setAttribute("aria-hidden",String(!leadershipMode));
  document.getElementById("vkManualOpen").setAttribute("aria-hidden",String(!leadershipMode));
  document.getElementById("vkSummaryOpen").setAttribute("aria-hidden",String(!leadershipMode));
@@ -4179,6 +4185,11 @@ document.getElementById("vkHQOpen").onclick=()=>{selectHQTab("dashboard");loadHQ
   if (!canOpenRoleDirectory()) return;
   showAssignments();
   go("portalLeadership");
+ });
+ document.getElementById("portalOpenPayroll").addEventListener("click", () => {
+  if (!canAssignRoles()) return;
+  document.getElementById("portalPayroll").hidden = false;
+  go("portalPayroll");
  });
  document.getElementById("portalCloseLeadership").addEventListener("click", () => { leadership.hidden = true; go("home"); });
  {
