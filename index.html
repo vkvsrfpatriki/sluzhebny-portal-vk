@@ -764,7 +764,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 </header>
 <div class="layout">
 <aside><div class="navtitle">Навигация</div><nav class="nav" id="nav">
-<button id="vkRosterOpen" type="button" data-page="vkRoster"><span class="ico">♟</span>Личный состав</button>
+<button id="vkRosterOpen" type="button" data-page="vkRoster" hidden><span class="ico">♟</span>Личный состав</button>
 <button id="vkManualOpen" type="button" data-page="vkManualWork" hidden><span class="ico">▤</span>Учёт работы</button>
 <button id="vkSummaryOpen" type="button" data-page="vkSummary" hidden><span class="ico">≡</span>Сводка недели</button>
 
@@ -1317,6 +1317,8 @@ Object.entries(pages).forEach(([id,p]) => {
 const portalPages = new Set(["reports","rating","profile","notifications","portalReportsQueue","portalLeadership","portalRules","portalPayroll","vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary","vkMemo"]);
 function go(id) {
  const manualNav=document.getElementById("vkRosterOpen");
+ const leadershipPages = new Set(["vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary"]);
+ if (leadershipPages.has(id) && !canAssignRoles()) return;
  if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
  const page = id==="home" ? (manualNav && !manualNav.hidden ? "vkRoster" : "rating") : id;
  if (!portalPages.has(page)) return;
@@ -1981,6 +1983,9 @@ function canOpenRoleDirectory(){
 }
 function updatePortalMode(){
  const leadershipMode = canAssignRoles();
+ document.getElementById("vkRosterOpen").setAttribute("aria-hidden",String(!leadershipMode));
+ document.getElementById("vkManualOpen").setAttribute("aria-hidden",String(!leadershipMode));
+ document.getElementById("vkSummaryOpen").setAttribute("aria-hidden",String(!leadershipMode));
  if(!leadershipMode)photos?.clear();
  if(accountRole)photos?.refresh();
  document.getElementById("vkHQOpen").hidden=!leadershipMode; if(!leadershipMode){if(document.getElementById("vkHQ").classList.contains("active"))go("reports");document.getElementById("vkHQ").hidden=true;for(const id of ["vkHQMetrics","vkHQAttention","vkHQBelow","vkHQInactiveRows","vkHQCompareRows","vkStaffExtra"])document.getElementById(id).replaceChildren();}
