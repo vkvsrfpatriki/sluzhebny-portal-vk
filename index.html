@@ -3878,7 +3878,7 @@ async function init(){
  };
  loginForm.onsubmit=async event=>{
   event.preventDefault();
-  const button=loginForm.querySelector("button");
+  const button=loginForm.querySelector('button[type="submit"]');
   button.disabled=true;
   message.textContent="Проверяем данные…";
   try{
@@ -4283,7 +4283,7 @@ document.getElementById("vkHQOpen").onclick=()=>{selectHQTab("dashboard");loadHQ
  bonusCopy.addEventListener("click",copyBonusStatement);
  document.getElementById("bonusSave").onclick = () => savedBonusStatement(true);
  document.getElementById("bonusLoad").onclick = () => savedBonusStatement(false);
- loginForm.querySelector("button").disabled=false;
+ loginForm.querySelector('button[type="submit"]').disabled=false;
 }
 function splitBonuses(roster, budget, own){
  const fixed = roster.map(({submitted,points}) => !submitted ? 100000 : points < 200 ? 250000 : null);
