@@ -3434,6 +3434,8 @@ async function copyWeeklyReportText(){
   for (const {label} of reportEvidenceLinks(weeklyRows[index].querySelector("textarea").value)) lines.push(label);
  }
 
+ const surname = field("name").split(/\s+/).pop();
+ lines.push("", "Подпись: "+surname, "Дата: "+date(field("date")));
  const text = lines.join("\n");
  const owner = accountId;
  weeklyTextButton.disabled = true;
