@@ -1,3 +1,46 @@
+async function readPortrait(file) {
+ if (typeof createImageBitmap==='function') {
+  try {return await createImageBitmap(file,{imageOrientation:'from-image'})} catch {}
+ }
+ const url=URL.createObjectURL(file);
+ try {
+  return await new Promise((resolve,reject)=>{
+   const img=new Image();
+   img.onload=()=>resolve(img);
+   img.onerror=()=>reject(new Error('decode'));
+   img.src=url;
+  });
+ } finally {URL.revokeObjectURL(url)}
+}
+
+let encoder;
+async function encodePortrait(canvas,ctx) {
+ const prefix='data:image/webp;base64,';
+ const qualities=[86,72,54,36,22];
+ // Some browsers silently return PNG when WebP export is unavailable.
+ for(const quality of qualities){
+  let url;
+  try {url=canvas.toDataURL('image/webp',quality/100)} catch {break}
+  if(!url.startsWith(prefix))break;
+  if(url.length<=prefix.length+131072)return url.slice(prefix.length);
+ }
+ const [{default:load},{defaultOptions}]=await Promise.all([
+  import('./vendor/webp/webp_enc.js'),import('./vendor/webp/meta.js')
+ ]);
+ if(!encoder)encoder=load().catch(error=>{encoder=null;throw error});
+ const codec=await encoder;
+ const {width,height}=canvas;
+ const pixels=ctx.getImageData(0,0,width,height).data;
+ for(const quality of qualities){
+  const bytes=codec.encode(pixels,width,height,{...defaultOptions,quality});
+  if(!bytes?.length||bytes.length>98304)continue;
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(binary);
+ }
+ throw new Error('size');
+}
+
 export function setupPhotos({client,user,leader}) {
  const byId=id=>document.getElementById(id);
  const own=byId('myPhoto'), queue=byId('photoQueue'), file=byId('photoFile');
@@ -114,28 +157,29 @@ export function setupPhotos({client,user,leader}) {
   if(!['image/jpeg','image/png','image/webp'].includes(selected.type)||selected.size>10485760){
    preview.textContent='Выберите JPG, PNG или WebP до 10 МБ.';return;
   }
+  preview.textContent='Подготавливаем фото…';
   let bitmap;
   try{
-   bitmap=await createImageBitmap(selected,{imageOrientation:'from-image'});
+   bitmap=await readPortrait(selected);
    if(seq!==selection)return;
    const side=Math.min(bitmap.width,bitmap.height);
    const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
    const ctx=canvas.getContext('2d',{alpha:false});
    ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,384,384);
-   let url;
-   for(const quality of [.86,.72,.54,.36]){
-    url=canvas.toDataURL('image/webp',quality);
-    if(url.length<=131095)break;
-   }
-   if(!url.startsWith('data:image/webp;base64,')||url.length>131095)throw Error();
-   const picture=url.split(',')[1];
+   const picture=await encodePortrait(canvas,ctx);
+   if(seq!==selection)return;
    const send=button('Отправить на проверку',()=>{
     const r=records.find(row=>row.uid===user());
     if(r)change(r,'submit',preview,picture);
    });
-   preview.append(image(picture,'Предпросмотр'),send,button('Отмена',clearPreview,true));
-  }catch{if(seq===selection)preview.textContent='Не удалось подготовить фото. Попробуйте другой файл или браузер.'}
-  finally{bitmap?.close()}
+   preview.replaceChildren(image(picture,'Предпросмотр'),send,button('Отмена',clearPreview,true));
+  }catch(error){
+   if(seq!==selection)return;
+   preview.textContent=!bitmap?'Не удалось открыть фото. Сохраните его как JPG или PNG и выберите снова.':
+    error.message==='size'?'Не удалось сжать фото. Выберите изображение меньшего размера.':
+    'Не удалось обработать фото. Проверьте подключение и обновите страницу.';
+  }
+  finally{bitmap?.close?.()}
  };
  return {refresh,clear,portrait,open(person){
   const slot=byId('spAvatar');slot.dataset.initials=slot.textContent;portrait(slot,person.id);render();refresh();

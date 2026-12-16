@@ -3765,7 +3765,7 @@ async function init(){
   const {data,error} = await client.auth.getSession();
   if (error) throw error;
   await showAccount(data.session);
-  import("./staff-photos.js?v=1").then(({setupPhotos})=>{
+  import("./staff-photos.js?v=2").then(({setupPhotos})=>{
    photos=setupPhotos({client,user:()=>accountRole?accountId:null,leader:canAssignRoles});
    if(accountRole)photos.refresh();
   }).catch(()=>{document.getElementById("myPhoto").textContent="Фотографии временно недоступны. Обновите страницу.";});
