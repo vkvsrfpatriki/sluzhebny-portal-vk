@@ -5175,9 +5175,9 @@ function setupArchiveRestoreAction(){
   if(!profile || !form || !button || profile.hidden)return;
   const archived=form.elements.service_status.value==="dismissed";
   button.hidden=false;
-  button.textContent=archived?"Восстановить из архива":"Удалить сотрудника";
-  button.style.background=archived?"#245b48":"#652d32";
-  button.style.borderColor=archived?"#5fae8c":"#a45459";
+    button.textContent=archived?"Удалить навсегда":"Удалить сотрудника";
+    button.style.background=archived?"#7b3d2c":"#652d32";
+    button.style.borderColor=archived?"#c1774b":"#a45459";
  };
  if(!profile||!form||!button)return;
  new MutationObserver(sync).observe(profile,{attributes:true,attributeFilter:["hidden"]});
@@ -5186,16 +5186,21 @@ function setupArchiveRestoreAction(){
   if(!canAssignRoles())return;
   const staticValue=form.elements.player_static.value.trim();
   const archived=form.elements.service_status.value==="dismissed";
-  const action=archived?"Восстановить сотрудника из архива":"Переместить сотрудника в архив";
+    const action=archived?"Удалить личное дело навсегда":"Переместить сотрудника в архив";
   if(!staticValue||button.disabled||!window.confirm(action+"?"))return;
   button.disabled=true;
   try{
-   const {error}=await client.from("portal_manual_staff").update({service_status:archived?"active":"dismissed"}).eq("player_static",staticValue).select("id").single();
-   if(error)throw error;
-   if(status)status.textContent=archived?"Сотрудник восстановлен из архива.":"Сотрудник перемещён в архив.";
-   if(archived){form.elements.service_status.value="active";sync();}
+      if(archived){
+        const {error}=await client.rpc("portal_permanently_delete_archived_staff",{p_static:staticValue});
+        if(error)throw error;
+        if(status)status.textContent="Личное дело и связанные служебные записи удалены навсегда.";
+      }else{
+        const {error}=await client.from("portal_manual_staff").update({service_status:"dismissed"}).eq("player_static",staticValue).select("id").single();
+        if(error)throw error;
+        if(status)status.textContent="Сотрудник перемещён в архив.";
+      }
    document.getElementById("vkRosterOpen").click();
-  }catch{if(status)status.textContent=archived?"Не удалось восстановить сотрудника. Возможно, статик уже занят.":"Не удалось переместить сотрудника в архив.";}
+    }catch(e){if(status)status.textContent=archived?(e?.message||"Не удалось удалить личное дело навсегда."):"Не удалось переместить сотрудника в архив.";}
   finally{button.disabled=false;sync();}
  };
  sync();
