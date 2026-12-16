@@ -41,7 +41,7 @@ async function encodePortrait(canvas,ctx) {
  throw new Error('size');
 }
 
-export function setupPhotos({client,user,leader}) {
+export function setupPhotos({client,user,leader,direct}) {
  const byId=id=>document.getElementById(id);
  const own=byId('myPhoto'), queue=byId('photoQueue'), file=byId('photoFile');
  const detail=byId('photoReview'), preview=byId('photoPreview');
@@ -67,7 +67,10 @@ export function setupPhotos({client,user,leader}) {
   const self=r.uid===user();
   const act=(title,op,secondary)=>actions.append(button(title,()=>change(r,op,container),secondary));
   if(r.draft){
-   if(self)act('Отозвать заявку','withdraw',true);
+   if(self){
+    if(direct())act('Установить это фото','publish');
+    act('Отозвать заявку','withdraw',true);
+   }
    else if(review){
     if(r.staff)act('Одобрить','approve');
     else container.append(node('p','Сначала привяжите личное дело в разделе «Роли и доступ».','muted'));
@@ -81,16 +84,17 @@ export function setupPhotos({client,user,leader}) {
   const mine=records.find(r=>r.uid===user());
   own.replaceChildren();queue.replaceChildren();detail.replaceChildren();
   byId('choosePhoto').disabled=!mine;
+  byId('photoPolicy').textContent=direct()?'Ваше фото сохранится сразу, без одобрения.':'Выберите портрет игрового персонажа. После одобрения он появится в личном деле и списке состава.';
   if(mine){
    const line=node('div','','photoLine');
-   for(const [data,label] of [[mine.photo,'Одобрено'],[mine.draft,'На проверке']]){
+   for(const [data,label] of [[mine.photo,'Текущее фото'],[mine.draft,'На проверке']]){
     if(!data)continue;
     const fig=node('figure','');fig.append(image(data,label),node('figcaption',label));line.append(fig);
    }
    own.append(line);
    if(mine.declined)own.append(node('p','Фото отклонено. Выберите другой снимок.','photoNotice'));
-   if(!mine.staff)own.append(node('p','Фото можно отправить сейчас. Для одобрения руководитель должен привязать личное дело.','muted'));
-   if(mine.draft)own.append(node('p',leader()?'Заявку проверит другой руководитель.':'Заявка на проверке. Новая отправка заменит эту заявку.','muted'));
+   if(!mine.staff)own.append(node('p',direct()?'Фото появится в личном деле после его привязки.':'Фото можно отправить сейчас. Для одобрения руководитель должен привязать личное дело.','muted'));
+   if(mine.draft)own.append(node('p',direct()?'Вы можете установить ранее отправленное фото сразу.':'Заявка на проверке. Новая отправка заменит эту заявку.','muted'));
    controls(mine,own);
   }
   for(const slot of document.querySelectorAll('[data-photo-staff]'))portrait(slot,slot.dataset.photoStaff);
@@ -101,7 +105,6 @@ export function setupPhotos({client,user,leader}) {
    const card=node('article','','photoItem');
    const info=node('div','');
    info.append(node('strong',r.player||'Сотрудник ВК'),node('p','Статик '+(r.player_static||'—'),'muted'));
-   if(r.uid===user())info.append(node('p','Ваше фото проверит другой руководитель.'));
    controls(r,info,true);
    card.append(image(r.draft,'На проверке'),info);queue.append(card);
   }
@@ -168,9 +171,10 @@ export function setupPhotos({client,user,leader}) {
    ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,384,384);
    const picture=await encodePortrait(canvas,ctx);
    if(seq!==selection)return;
-   const send=button('Отправить на проверку',()=>{
+   const publish=direct();
+   const send=button(publish?'Сохранить фото':'Отправить на проверку',()=>{
     const r=records.find(row=>row.uid===user());
-    if(r)change(r,'submit',preview,picture);
+    if(r)change(r,publish?'publish':'submit',preview,picture);
    });
    preview.replaceChildren(image(picture,'Предпросмотр'),send,button('Отмена',clearPreview,true));
   }catch(error){

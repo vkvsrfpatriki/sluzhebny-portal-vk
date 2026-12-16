@@ -838,7 +838,7 @@ const profileMarkup = `
  <section class="photoBox">
   <h3>Фото персонажа</h3>
   <div id="myPhoto" aria-live="polite"></div>
-  <p class="muted">Выберите портрет игрового персонажа. После одобрения он появится в личном деле и списке состава.</p>
+  <p class="muted" id="photoPolicy">Выберите портрет игрового персонажа.</p>
   <p class="muted">JPG, PNG или WebP до 10 МБ. Проверьте квадратную обрезку перед отправкой.</p>
   <input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
   <div class="photoActions"><button type="button" class="action" disabled id="choosePhoto">Выбрать фото</button><button type="button" class="action secondary" id="refreshOwnPhoto">Обновить статус</button></div>
@@ -3765,8 +3765,8 @@ async function init(){
   const {data,error} = await client.auth.getSession();
   if (error) throw error;
   await showAccount(data.session);
-  import("./staff-photos.js?v=2").then(({setupPhotos})=>{
-   photos=setupPhotos({client,user:()=>accountRole?accountId:null,leader:canAssignRoles});
+  import("./staff-photos.js?v=3").then(({setupPhotos})=>{
+   photos=setupPhotos({client,user:()=>accountRole?accountId:null,leader:canAssignRoles,direct:()=>staffCommandRoles.includes(accountRole)});
    if(accountRole)photos.refresh();
   }).catch(()=>{document.getElementById("myPhoto").textContent="Фотографии временно недоступны. Обновите страницу.";});
   client.auth.onAuthStateChange((event, session) => {
