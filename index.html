@@ -1328,10 +1328,12 @@ function go(id) {
  if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
  const page = id==="home" ? (manualNav && !manualNav.hidden ? "vkRoster" : "rating") : id;
  if (!portalPages.has(page)) return;
- const entry = document.querySelector('#weeklyAdministration [data-page="'+page+'"]');
- if (entry && (entry.hidden || entry.parentElement.hidden)) return;
  const target = document.getElementById(page);
- if (!target || target.hidden || !target.classList.contains("page")) return;
+ if (!target || !target.classList.contains("page")) return;
+ // A page may have been hidden when the user was in employee view. The
+ // navigation permission above is the access check; restore visibility here
+ // before activating it.
+ target.hidden = false;
  document.querySelectorAll("main .page.active").forEach(panel => panel.classList.remove("active"));
  target.classList.add("active");
  if(page==="profile")window.dispatchEvent(new Event("vk-profile-open"));
