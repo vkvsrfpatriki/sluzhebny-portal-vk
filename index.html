@@ -1319,11 +1319,7 @@ function go(id) {
  const manualNav=document.getElementById("vkRosterOpen");
  const leadershipPages = new Set(["vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary","portalReportsQueue","portalLeadership","portalRules","portalPayroll"]);
  if (leadershipPages.has(id)) {
-  if (!staffCommandRoles.includes(accountRole)) return;
-  if (staffView !== "leadership") {
-   staffView = "leadership";
-   updatePortalMode();
-  }
+  if (!window.portalEnterLeadership?.()) return;
  }
  if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
  const page = id==="home" ? (manualNav && !manualNav.hidden ? "vkRoster" : "rating") : id;
@@ -2008,6 +2004,7 @@ function enterLeadershipView(){
  }
  return true;
 }
+window.portalEnterLeadership = enterLeadershipView;
 function canOpenRoleDirectory(){
  return canAssignRoles() || firstChiefSetup;
 }
