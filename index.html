@@ -372,6 +372,16 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  .portalPdfActions a.action:not(.secondary){color:var(--accent-text)}
  .portalPdfActions a.action.secondary{color:var(--text)}
  .weeklyOverview{gap:14px;margin-bottom:22px}
+ .reportGuide{grid-column:1/-1;background:#132427;border:1px solid #396057;border-radius:14px;min-width:0}
+ .reportGuide summary{cursor:pointer;color:var(--accent);font-weight:700;padding:14px 16px;line-height:1.4}
+ .reportGuide ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:10px;list-style:none;padding:0 12px;margin:0;counter-reset:guide}
+ .reportGuide li{background:#101b22;border-radius:10px;padding:12px 14px;counter-increment:guide}
+ .reportGuide li:before{content:counter(guide);display:inline-grid;place-items:center;width:24px;height:24px;background:#24453d;color:var(--accent);border-radius:50%;font-weight:700;margin-right:8px}
+ .reportGuide p{margin:6px 0 0;font-size:14px;line-height:1.5;color:#c5d5df}
+ .reportGuide .guideNote{padding:10px 16px 14px;margin:0}
+ .reportGuide button{color:var(--accent);font:inherit;font-weight:650;cursor:pointer;background:none;border:0;text-decoration:underline;text-underline-offset:4px;padding:8px 0}
+ #weeklyWorkHeading,#weeklyDate,#reports #weeklyPreviewHeading,#reports #weeklyExportHeading{scroll-margin-top:calc(var(--header-height,80px) + 16px)}
+ @media print{.reportGuide{display:none!important}}
  .weeklyPageHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
  .weeklyPageShortcuts{display:flex;gap:8px;flex-wrap:wrap}
  #reports:has(.weeklyWorkspace[hidden]) .weeklyPageShortcuts{display:none}
@@ -1023,6 +1033,20 @@ Object.entries(pages).forEach(([id,p]) => {
       <button type="button" class="action secondary" data-weekly-jump="weeklyExportHeading">Выгрузка</button>
      </div>
     </div>
+    <details class="reportGuide" id="weeklyGuide" open>
+     <summary>Как подать еженедельный отчёт</summary>
+     <ol>
+      <li><button type="button" data-weekly-jump="weeklyDate">Проверь данные и неделю</button>
+       <p>Проверь дату подачи, имя, статик и звание. Выбери «Текущая неделя» или «Прошлая неделя». Период идёт с понедельника по воскресенье.</p></li>
+      <li><button type="button" data-weekly-jump="weeklyWorkHeading">Добавь работы и ссылки</button>
+       <p>Нажми «+» у выполненной работы. Если провёл два экзамена, нажми дважды. Открой «Доказательства» и вставь две разные ссылки с https://, каждую с новой строки.</p></li>
+      <li><button type="button" data-weekly-jump="weeklyPreviewHeading">Проверь отчёт</button>
+       <p>В предпросмотре сверь период, работы и количество. Проверь, что ссылки открываются у руководства. Исправь повторы и пропуски в форме.</p></li>
+      <li><button type="button" data-weekly-jump="weeklyExportHeading">Перейди к выгрузке</button>
+       <p>Нажми «Отправить руководству» и дождись сообщения «Отчёт отправлен руководству». Статус смотри в «Моих отправках». Если отчёт отклонили, нажми «Исправить» и отправь его заново.</p></li>
+     </ol>
+     <p class="guideNote"><b>Для Discord</b> нажми «Скопировать текст отчёта» и вставь его в нужный канал. Подпись и дата добавятся автоматически. Копирование и скачивание файла не отправляют отчёт руководству.</p>
+    </details>
     <div class="weeklyOverviewStats">
      <button type="button" class="stat homeWeeklyButton" id="homeWeeklyButton" disabled><span>Отчёт за неделю</span><b id="homeWeeklyStatus" aria-live="polite">—</b></button>
      <div class="stat"><span>Баллы за неделю</span><b id="homeWeeklyPoints" aria-live="polite">—</b></div>
@@ -1041,7 +1065,7 @@ Object.entries(pages).forEach(([id,p]) => {
      <div class="reportCorrection" data-report-correction="weekly" hidden><p></p><button type="button" class="action secondary">Вернуться к обычному черновику</button></div>
      <div class="panel formGrid">
       <label>Номер рапорта<input data-week-field="number" inputmode="numeric" value="1"></label>
-      <label>Дата подачи<input data-week-field="date" type="date"></label>
+      <label>Дата подачи<input id="weeklyDate" data-week-field="date" type="date"></label>
       <label class="reportFieldWide">Кому<input data-week-field="recipient" value="Военному комиссару"></label>
      </div>
      <div class="panel">
@@ -1059,7 +1083,7 @@ Object.entries(pages).forEach(([id,p]) => {
       </div>
      </div>
      <div class="panel">
-      <h3 class="reportSectionTitle">II. Результаты служебной деятельности</h3>
+      <h3 class="reportSectionTitle" id="weeklyWorkHeading" tabindex="-1">II. Результаты служебной деятельности</h3>
       <div class="reportPointsMeter"><output id="weeklyPoints" aria-live="polite"></output></div>
       <label><input type="checkbox" id="weeklyShowPoints" checked> Указывать баллы в документе</label>
       <p id="weeklyPlan" class="muted" aria-live="polite"></p>
@@ -2197,11 +2221,22 @@ async function markNotificationsRead(){
  await loadNotifications();
 }
 
+for (const guide of document.querySelectorAll(".reportGuide")) {
+ guide.addEventListener("toggle",()=>{
+  if (!accountId) return;
+  try { localStorage.setItem(guide.id+":"+accountId,guide.open?"open":"closed"); } catch {}
+ });
+}
 async function showAccount(session){
  photos?.clear();
  const version = ++stateVersion;
  const nextId = session?.user?.id ?? null;
  if (accountId !== nextId) {
+  for (const guide of document.querySelectorAll(".reportGuide")) {
+   let expanded = true;
+   try { expanded = localStorage.getItem(guide.id+":"+nextId)!=="closed"; } catch {}
+   guide.open = expanded;
+  }
   clearWeeklyTextCopy();
   resetWeeklyDraftSync();
   staffView = "leadership";
@@ -4729,6 +4764,7 @@ function closeWeeklySubmittedView(){
  clearMyReportList(document.getElementById("weeklySubmittedReport"));
  view.hidden = true;
  weeklyPage.querySelector(".weeklyWorkspace").hidden = false;
+ document.getElementById("weeklyGuide").hidden = false;
 }
 async function loadMyReports(kind, reportId){
  const user = accountId;
@@ -4737,6 +4773,7 @@ async function loadMyReports(kind, reportId){
  const list = submittedWeekly ? document.getElementById("weeklySubmittedReport") : document.querySelector('[data-my-report-list="'+kind+'"]');
  if (submittedWeekly) {
   weeklyPage.querySelector(".weeklyWorkspace").hidden = true;
+  document.getElementById("weeklyGuide").hidden = true;
   document.getElementById("weeklySubmittedView").hidden = false;
  }
  clearMyReportList(list);
