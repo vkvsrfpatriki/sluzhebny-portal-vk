@@ -5155,6 +5155,17 @@ function setupPasswordVisibility(){
  });
 }
 
+function setupManualRankSelect(){
+ const field=document.querySelector('#manualProfileForm [name="rank"]');
+ if(!field || field.tagName==="SELECT")return;
+ const select=document.createElement("select");
+ select.name="rank";
+ select.setAttribute("aria-label","Звание");
+ ["","Рядовой","Ефрейтор","Младший сержант","Сержант","Старший сержант","Старшина","Прапорщик","Старший прапорщик","Младший лейтенант","Лейтенант","Старший лейтенант","Капитан","Майор","Подполковник","Полковник"].forEach(rank=>select.append(new Option(rank||"Не указано",rank)));
+ select.value=field.value;
+ field.replaceWith(select);
+}
+
 window.setTimeout(() => {
  if (authLoading.hidden) return;
  document.getElementById("portalLoadingText").textContent = "Портал долго не отвечает.";
@@ -5162,6 +5173,7 @@ window.setTimeout(() => {
 },12000);
 init();
 setupPasswordVisibility();
+setupManualRankSelect();
 
 </script>
 </body></html>
