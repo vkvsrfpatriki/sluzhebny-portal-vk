@@ -1848,7 +1848,19 @@ function updateWeeklyRow(row, action){
  if (minus) minus.disabled = action.count === 0;
  row.classList.toggle("selected", action.count > 0);
 }
-weeklyPage.addEventListener("input",refreshWeeklyReport);
+weeklyPage.addEventListener("input",(event) => {
+ const evidence = event.target.closest(".catalogEvidence textarea");
+ if (evidence) {
+  const row = evidence.closest("[data-week-action]");
+  const action = row && weeklyActions[Number(row.dataset.weekAction)];
+  if (action && action.id !== "thanks") {
+   const links = reportEvidenceLinks(evidence.value);
+   action.count = Math.min(999999, links.length);
+   updateWeeklyRow(row, action);
+  }
+ }
+ refreshWeeklyReport();
+});
 weeklyPage.addEventListener("click", (event) => {
  const jump = event.target.closest("[data-weekly-jump]");
  if (jump) {
@@ -1948,7 +1960,9 @@ const positionNames = {
 };
 // Existing position codes are still used by payroll and reporting.
 const roles = {employee:"Сотрудник ВК", deputy:"Руководящий состав"};
-const staffCommandRoles = ["commissioner","deputy_chief_of_staff","chief_of_staff","deputy"];
+// Every assigned position except the basic employee role belongs to leadership.
+// This keeps access consistent for department heads and their deputies as well.
+const staffCommandRoles = Object.keys(positionNames).filter((position) => position !== "employee");
 function accessRole(position){
  if (!Object.hasOwn(positionNames,position)) return "";
  return staffCommandRoles.includes(position) ? "deputy" : "employee";
