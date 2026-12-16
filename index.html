@@ -276,7 +276,11 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 .weeklyTopFilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:15px 0}
 .weeklyTopFilters label{margin-left:auto}
 .weeklyTopFilters .selected{background:var(--green);border-color:#5b825d}
-.weeklyTopCard:empty{display:none}
+.honorBoard img{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
+#rating .staffSection{max-width:970px;margin:auto}
+#weeklyTopStatus:empty{display:none}
+#weeklyTopDownload{display:block;margin:14px auto;width:100%;max-width:560px}
+@media(max-width:600px){#rating .staffSection{padding:10px}#rating .honorBoard{margin:0 -9px}}
 .weeklyTopCard .fakeTable{margin:0}
 .weeklyTopCard .fakeTable td{padding:10px 8px}
 .topPlace{display:inline-grid;place-items:center;min-width:31px;height:31px;padding:0 6px;border:1px solid var(--line);border-radius:7px;background:#243429;font-weight:700}
@@ -698,7 +702,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <button id="vkSummaryOpen" type="button" data-page="vkSummary" hidden><span class="ico">≡</span>Сводка недели</button>
 
 <button type="button" class="active" data-page="reports" aria-current="page"><span class="ico">▤</span>Отчёты за неделю</button>
-<button type="button" data-page="rating"><span class="ico" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span>Топ сотрудников</button>
+<button type="button" data-page="rating"><span class="ico" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span>Доска почёта</button>
 
 <div id="weeklyAdministration" class="navLeadership" hidden>
  <div class="navtitle">Для руководства</div>
@@ -815,7 +819,7 @@ const pages = {
  training:["Обучение","Лекции для стажёров","training.jpg"],
  staff:["Руководящий состав","Комиссар и заместители военного комиссара","staff.jpg","Список действующего состава по должностям. Нажатие на ФИО открывает служебный профиль сотрудника."],
  promotion:["Повышение","Ступени званий и рапорт на повышение","promotion.jpg","Подразделы: «Ступени» — требования и прогресс по всем званиям; «Рапорт на повышение» — оформление рапорта с доказательствами и калькулятором."],
- rating:["Топ сотрудников недели","Недельный рейтинг и результаты за всё время","rating.jpg","Здесь будет таблица: место, имя и фамилия, номер сотрудника, должность и баллы. Можно выбрать неделю или период «За всё время»."],
+ rating:["Доска почёта","Недельный рейтинг и результаты за всё время","rating.jpg","Здесь будет таблица: место, имя и фамилия, номер сотрудника, должность и баллы. Можно выбрать неделю или период «За всё время»."],
  profile:["Мой профиль","Личные данные и история повышений в звании","staff.jpg","Здесь будут Discord, имя и фамилия, статик, должность, дата вступления, звание, прогресс и история повышений."],
  bonuses:["Премии","Расчёт и история премиальных выплат","bonuses.jpg","Здесь будут сумма бюджета, параметры расчёта и персональная премия."],
  archive:["Архив","Архив сотрудников, отчётов и кадровой истории","archive.jpg","Здесь будут архивные записи с поиском и разграничением доступа."],
@@ -824,23 +828,24 @@ const pages = {
 
 const staffTopMarkup = `
  <section class="panel staffSection">
-  <h2>Топ сотрудников</h2>
-  <p class="muted" id="weeklyTopMetric">По баллам из одобренных еженедельных отчётов</p>
-  <div class="weeklyTopCategories" role="group" aria-label="Категории рейтинга">
-   <button class="action secondary" type="button" data-top-category="overall" aria-pressed="true">Общий топ</button>
+  <h2>Доска почёта</h2>
+  <p class="muted">Лучшие за неделю в пяти номинациях. Выбери категорию, чтобы увидеть все результаты.</p>
+  <div class="weeklyTopCategories" role="group" aria-label="Категории доски почёта">
+   <button class="action secondary" type="button" data-top-category="honors" aria-pressed="true">Все номинации</button>
+   <button class="action secondary" type="button" data-top-category="overall" aria-pressed="false">Общий рейтинг</button>
    <button class="action secondary" type="button" data-top-category="recruitment" aria-pressed="false">Лучший по призывам</button>
    <button class="action secondary" type="button" data-top-category="instruction" aria-pressed="false">Лучший по лекциям и экзаменам</button>
    <button class="action secondary" type="button" data-top-category="excursions" aria-pressed="false">Лучший по экскурсиям</button>
    <button class="action secondary" type="button" data-top-category="academy_reviews" aria-pressed="false">Лучший по проверке отчётов ВА</button>
   </div>
-  <select class="vkTopMobileCategory" aria-label="Категория рейтинга" onchange="this.previousElementSibling.querySelector('[data-top-category='+this.value+']').click()"><option value="overall">Общий рейтинг</option><option value="recruitment">Лучший по призывам</option><option value="instruction">Лучший по лекциям и экзаменам</option><option value="excursions">Лучший по экскурсиям</option><option value="academy_reviews">Лучший по проверке отчётов ВА</option></select>
+  <select class="vkTopMobileCategory" aria-label="Категория рейтинга" onchange="this.previousElementSibling.querySelector('[data-top-category='+this.value+']').click()"><option value="honors">Все номинации</option><option value="overall">Общий рейтинг</option><option value="recruitment">Лучший по призывам</option><option value="instruction">Лучший по лекциям и экзаменам</option><option value="excursions">Лучший по экскурсиям</option><option value="academy_reviews">Лучший по проверке отчётов ВА</option></select>
   <div class="weeklyTopFilters">
    <button class="action weeklyTopWeek selected" type="button" data-top-offset="0" aria-pressed="true">Текущая неделя</button>
    <button class="action secondary weeklyTopWeek" type="button" data-top-offset="-1" aria-pressed="false">Прошлая неделя</button>
    <label>Выбрать дату <input id="weeklyTopDate" type="date"></label>
   </div>
-  <button id="weeklyTopDownload" class="action secondary" type="button" disabled>↓ Скачать топ в PNG</button><p id="weeklyTopExportStatus" class="muted" role="status"></p><p id="weeklyTopStatus" class="muted" role="status"></p>
-  <div id="weeklyTopTable" class="weeklyTopCard"></div>
+  <button id="weeklyTopDownload" class="action secondary" type="button" disabled>↓ Скачать PNG</button><p id="weeklyTopStatus" class="muted" role="status"></p>
+  <div id="weeklyTopTable" class="honorBoard"></div>
  </section>`;
 const staffMarkup = `
  <section class="panel staffSection">
@@ -2606,129 +2611,45 @@ function renderReportBody(target, body){
 
 const reviewLabels = {pending:"На проверке",approved:"Одобрен",rejected:"Отклонён"};
 let weeklyTopVersion = 0;
-const isCommissionerPosition=value=>/^(?:военный\s+)?комиссар(?:\s+(?:вк|военного комиссариата))?$/iu.test(String(value||"").trim());
-async function exportWeeklyTop(data,period,category,start,version){
- const status=document.getElementById("weeklyTopExportStatus"),button=document.getElementById("weeklyTopDownload");
- button.disabled=true;status.textContent="Создание изображения…";
- try{
- const directory=await client.from("portal_manual_staff").select("id,full_name,service_status,position");
- if(version!==weeklyTopVersion||!accountRole)return;
- if(directory.error)throw Error("Нет доступа к полному списку сотрудников.");
- const normalize=x=>String(x||"").trim().toLocaleLowerCase("ru");
- const excluded=new Set((directory.data||[]).filter(p=>isCommissionerPosition(p.position)).map(p=>normalize(p.full_name)));
- const rows=data.filter(x=>!excluded.has(normalize(x.name))&&!isCommissionerPosition(x.position)).map(x=>({name:String(x.name),score:Number(category==="overall"?x.points:x.total)||0}));
- for(const p of directory.data||[]){if(p.service_status!=="dismissed"&&!isCommissionerPosition(p.position)&&!rows.some(x=>normalize(x.name)===normalize(p.full_name)))rows.push({name:p.full_name,score:0});}
- rows.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,"ru"));
- if(!rows.length)throw Error("Нет сотрудников для выгрузки.");
- const w=1200,h=660+rows.length*76,c=document.createElement("canvas");c.width=w;c.height=h;
- const g=c.getContext("2d");if(!g)throw Error("Браузер не поддерживает создание изображения.");
- const gold="#e9c577",silver="#c3cedb",bronze="#ce956d",colors=[gold,silver,bronze],fmt=new Intl.NumberFormat("ru-RU");
- const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
- const txt=(v,x,y,size,color="#eef3f8",align="left",weight=600,max=1100)=>{g.fillStyle=color;g.font=weight+" "+size+"px Arial";g.textAlign=align;g.fillText(String(v),x,y,max)};
- const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,"#182a40");bg.addColorStop(1,"#0c1420");rect(0,0,w,h,bg);
- g.strokeStyle="#806b46";g.lineWidth=2;g.strokeRect(22,22,w-44,h-44);
- txt("RMRP  /  ВОЕННЫЙ КОМИССАРИАТ",600,76,23,gold,"center",600);
- txt("РЕЙТИНГ СОТРУДНИКОВ",600,137,48,"#f3e4c5","center",700);
- txt(period+"  •  "+weeklyTopColumns[category],600,180,25,"#aab9ca","center");
- for(const [slot,i] of [1,0,2].entries()){const p=rows[i];if(!p)continue;const x=70+slot*360,y=i===0?218:250;rect(x,y,340,200+(i===0?32:0),"#223246");rect(x,y,340,5,colors[i]);txt(String(i+1)+" МЕСТО",x+170,y+48,26,colors[i],"center",700);txt(p.name,x+170,y+100,28,"#eef3f8","center",700,310);txt(fmt.format(p.score),x+170,y+151,43,colors[i],"center",700);txt(weeklyTopColumns[category],x+170,y+181,19,"#aab9ca","center");}
- txt("ПОЛНЫЙ РЕЙТИНГ",65,500,27,gold);txt(weeklyTopColumns[category],1130,500,23,"#aab9ca","right");
- const max=Math.max(1,...rows.map(x=>x.score));
- rows.forEach((p,i)=>{const y=520+i*76,col=colors[i]||"#91acc9";rect(60,y,1080,66,i%2?"#182635":"#202e3e");txt(String(i+1).padStart(2,"0"),82,y+41,27,col);txt(p.name,165,y+32,27,"#eef3f8","left",600,760);rect(165,y+45,760,5,"#344252");rect(165,y+45,760*Math.max(0,p.score)/max,5,col);txt(fmt.format(p.score),1110,y+41,30,col,"right",700);});
- const foot=550+rows.length*76;txt("Сотрудников: "+rows.length,65,foot,23,"#aab9ca");txt("Всего: "+fmt.format(rows.reduce((n,p)=>n+p.score,0)),1135,foot,23,"#aab9ca","right");txt("СЛУЖЕБНЫЙ ПОРТАЛ ВОЕННОГО КОМИССАРИАТА",600,foot+52,20,gold,"center");
- const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("Не удалось создать PNG.");
- if(version!==weeklyTopVersion||!accountRole)return;
- const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="vk-rating-"+start+"-"+category+".png";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Изображение подготовлено.";
- }catch(e){if(version===weeklyTopVersion)status.textContent=e.message||"Не удалось создать изображение.";}finally{if(version===weeklyTopVersion)button.disabled=false;}
-}
-const weeklyTopColumns = {overall:"Баллы",recruitment:"Призывы",instruction:"Лекции и экзамены",excursions:"Экскурсии",academy_reviews:"Отчёты ВА"};
+let boardUrl=null;
 async function loadWeeklyTop(){
- const version = ++weeklyTopVersion;
- const status = document.getElementById("weeklyTopStatus");
- const target = document.getElementById("weeklyTopTable");
- target.replaceChildren();
- const download=document.getElementById("weeklyTopDownload");download.disabled=true;download.onclick=null;document.getElementById("weeklyTopExportStatus").textContent="";
- if (!accountRole || !accountId) return;
- const category = document.querySelector("[data-top-category][aria-pressed=true]")?.dataset.topCategory || "overall";
- const mobileCategory=document.querySelector(".vkTopMobileCategory");if(mobileCategory)mobileCategory.value=category;
- const overall = category === "overall";
- document.getElementById("weeklyTopMetric").textContent = overall ? "По баллам из одобренных еженедельных отчётов"
-  : "По количеству зачтённых действий в одобренных еженедельных отчётах";
- const offset = Number(document.querySelector("[data-top-offset][aria-pressed=true]")?.dataset.topOffset || 0);
- const selectedDate = document.getElementById("weeklyTopDate").value;
- const [start,end] = selectedDate ? weeklyPeriod(selectedDate,0) : weeklyPeriod(weeklyToday(),offset);
- status.textContent = "Загрузка…";
- const args = {start_date:start,end_date:end};
- const [{data:rawData,error},directory] = await Promise.all([overall ? client.rpc("portal_weekly_leaderboard",args) : client.rpc("portal_weekly_category_leaderboard",{...args,category}),client.from("portal_manual_staff").select("full_name,position")]);
- const normalizeName=x=>String(x||"").trim().toLocaleLowerCase("ru");
- const excludedNames=new Set((directory.data||[]).filter(p=>isCommissionerPosition(p.position)).map(p=>normalizeName(p.full_name)));
- const data=(rawData||[]).filter(x=>!isCommissionerPosition(x.position)&&!excludedNames.has(normalizeName(x.name))).map((x,i)=>({...x,place:i+1}));
- if (version !== weeklyTopVersion || !accountRole) return;
- const period = [start,end].map(date=>date.split("-").reverse().join(".")).join(" — ");
- if(!error){download.disabled=false;download.onclick=()=>exportWeeklyTop(data||[],period,category,start,version);}
- if (error || !data?.length) {
-  status.textContent = error ? "Не удалось загрузить топ." : period+" · "+
-   (overall ? "Пока нет одобренных отчётов с баллами." : "Пока нет зачтённых действий в этой категории.");
-  return;
+ const version=++weeklyTopVersion;
+ const target=document.getElementById("weeklyTopTable");
+ const status=document.getElementById("weeklyTopStatus");
+ const download=document.getElementById("weeklyTopDownload");
+ download.disabled=true;download.onclick=null;target.replaceChildren();status.textContent="";
+ if(boardUrl){URL.revokeObjectURL(boardUrl);boardUrl=null}
+ if(!accountRole||!accountId)return;
+ const category=document.querySelector("[data-top-category][aria-pressed=true]")?.dataset.topCategory||"honors";
+ document.querySelector(".vkTopMobileCategory").value=category;
+ const offset=Number(document.querySelector("[data-top-offset][aria-pressed=true]")?.dataset.topOffset||0);
+ const selected=document.getElementById("weeklyTopDate").value;
+ const [start,end]=selected?weeklyPeriod(selected,0):weeklyPeriod(weeklyToday(),offset);
+ const manage=canAssignRoles();
+ status.textContent="Загружаем доску почёта…";
+ try{
+  const {makeBoard}=await import("./honor-board.js?v=1");
+  if(version!==weeklyTopVersion)return;
+  const {url,description}=await makeBoard(client,start,end,category,manage);
+  if(version!==weeklyTopVersion||!accountRole||manage!==canAssignRoles()){
+   URL.revokeObjectURL(url);return;
+  }
+  boardUrl=url;
+  const img=new Image();
+  img.alt=description;img.src=url;
+  await img.decode();
+  if(version!==weeklyTopVersion)return;
+  target.replaceChildren(img);
+  status.textContent="";
+  download.disabled=false;
+  download.onclick=()=>{
+   const a=document.createElement("a");
+   a.href=url;a.download="vk-"+category+"-"+start+".png";
+   document.body.append(a);a.click();a.remove();
+  };
+ }catch{
+  if(version===weeklyTopVersion)status.textContent="Не удалось загрузить доску почёта. Выбери неделю ещё раз.";
  }
- status.textContent = period;
- const table = document.createElement("table");
- table.className = "fakeTable";
- table.innerHTML = '<thead><tr><th scope="col">Место</th><th scope="col">Сотрудник ВК</th><th scope="col"></th></tr></thead><tbody></tbody>';
- table.tHead.rows[0].cells[2].textContent = weeklyTopColumns[category];
- const scoreFor = item => Number(overall ? item.points : item.total) || 0;
- const max = Math.max(1,...data.map(scoreFor));
- const numbers = new Intl.NumberFormat("ru-RU");
- for (const item of data) {
-  const row = table.tBodies[0].insertRow();
-  if ([1,2,3].includes(Number(item.place))) row.dataset.podium = item.place;
-  const place = document.createElement("span");
-  place.className = "topPlace";
-  place.textContent = item.place;
-  row.insertCell().append(place);
-  row.insertCell().textContent = item.name;
-  const score = document.createElement("div");
-  score.className = "topPoints";
-  const progress = document.createElement("progress");
-  progress.max = max;
-  progress.value = scoreFor(item);
-  progress.setAttribute("aria-hidden","true");
-  const amount = document.createElement("span");
-  amount.textContent = numbers.format(scoreFor(item));
-  score.append(progress,amount);
-  row.insertCell().append(score);
- }
- target.append(table);
- const mobile=document.createElement("div"); mobile.className="vkMobileTop";
- const podium=document.createElement("div"); podium.className="vkTopPodium";
- const unit=overall?"баллов":weeklyTopColumns[category];
- const leaders=data.slice(0,3);
- for(const i of [1,0,2]){
-  const item=leaders[i]; if(!item)continue;
-  const card=document.createElement("div");card.className="vkPodiumPerson";card.dataset.place=String(i+1);
-  const avatar=document.createElement("span");avatar.className="vkPodiumAvatar";avatar.textContent=i===0?"♛":String(i+1);
-  const name=document.createElement("strong");name.textContent=item.name;
-  const points=document.createElement("b");points.textContent=numbers.format(scoreFor(item));
-  const label=document.createElement("small");label.textContent=unit;
-  const step=document.createElement("div");step.className="vkPodiumStep";step.textContent=String(item.place);
-  card.append(avatar,name,points,label,step);podium.append(card);
- }
- mobile.append(podium);
- const desktop=document.createElement("div");desktop.className="vkDesktopPodium";
- const heading=document.createElement("div");heading.className="vkDesktopPodiumHeading";heading.textContent="ЛУЧШИЕ СОТРУДНИКИ НЕДЕЛИ";
- desktop.append(heading,podium.cloneNode(true));
- target.prepend(desktop);
- const remainingTitle=document.createElement("h3");remainingTitle.className="vkDesktopRemaining";remainingTitle.textContent="Общий рейтинг";
- table.before(remainingTitle);
- for(const row of Array.from(table.tBodies[0].rows).slice(0,3))row.classList.add("vkDesktopLeaderRow");
- if(data.length<=3){table.classList.add("vkDesktopNoRemaining");remainingTitle.hidden=true;}
- for(const item of data.slice(3)){
-  const row=document.createElement("div");row.className="vkTopMobileRow";
-  const place=document.createElement("span");place.textContent=String(item.place).padStart(2,"0");
-  const name=document.createElement("strong");name.textContent=item.name;
-  const points=document.createElement("b");points.textContent=numbers.format(scoreFor(item));
-  row.append(place,name,points);mobile.append(row);
- }
- target.append(mobile);
 }
 
 const pdfJsPath = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
@@ -3962,6 +3883,7 @@ async function init(){
   if (!view || view === staffView || !staffCommandRoles.includes(accountRole)) return;
   staffView = view;
   stateVersion++;
+  loadWeeklyTop();
   updatePortalMode();
  });
  const registration = document.getElementById("vkRegistration");
