@@ -615,7 +615,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
   <label>Статик<input name="login" required maxlength="40" autocomplete="username" autocapitalize="off"></label>
   <label>Пароль<input required name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="От 6 символов"></label>
   <label>Повторите пароль<input required name="repeat" type="password" autocomplete="new-password" minlength="6" maxlength="72"></label>
-  <p>Аккаунт откроется сразу. Доступ к личному делу и служебным разделам появится после проверки руководством.</p>
+  <p>Аккаунт откроется сразу. Если по статику есть действующее личное дело, оно привяжется автоматически. Доступ к личному делу и служебным разделам появится после проверки руководством.</p>
   <button class="action" disabled>Отправить заявку</button>
   <button type="button" class="linkBtn" id="cancelSignup">Вернуться ко входу</button>
  </form>
@@ -2354,7 +2354,7 @@ async function showAssignments(){
   const mayReview=needsReview && accountId!==account.user_id && !request.blocked;
   async function decide(decision,grant_role=null){
    if(version!==stateVersion||!canAssignRoles())return;
-   const action=decision==="reject"?"Отклонить заявку и освободить статик":decision==="link"?"Привязать дело «"+request.card_name+"»":"Создать личное дело";
+   const action=decision==="reject"?"Отклонить заявку и освободить статик":decision==="link"?(request.auto_link_pending?"Подтвердить владельца дела «":"Привязать дело «")+request.card_name+"»":"Создать личное дело";
    if(!confirm(action+" для "+account.game_name+" ("+account.game_static+")"+(grant_role?" и назначить роль «"+roles[grant_role]+"»":"")+"? Сначала проверьте владельца статика в игре."))return;
    row.querySelectorAll("button,select").forEach(control=>control.disabled=true);
    const {error}=await client.rpc("vk_review",{target:account.user_id,expected_static:account.game_static,expected_card:request.card,decision,grant_role});
@@ -2367,7 +2367,7 @@ async function showAssignments(){
   }
   if(request){
    const note=document.createElement("p");
-   note.textContent=request.linked?"Дело привязано":!needsReview?"Статик не заполнен":request.blocked?"Дело в архиве":request.card?"Найдено дело": "Нужно создать дело";
+   note.textContent=request.linked?"Дело привязано":!needsReview?"Статик не заполнен":request.blocked?"Дело в архиве":request.auto_link_pending?"Дело привязано автоматически · нужна проверка":request.card?"Найдено дело": "Нужно создать дело";
    profile.append(note);
    if(request.card) recordButton("Открыть дело · "+request.card_name,async()=>{
     const result=await client.from("portal_manual_staff").select("*").eq("id",request.card).single();
@@ -2412,7 +2412,7 @@ async function showAssignments(){
    button.type = "button";
    button.className = "action secondary";
    select.value = setup ? "" : assignedRole;
-   button.textContent = !account.staff_role && needsReview ? (request.card?"Привязать и выдать":"Создать дело и выдать") : !account.staff_role?"Выдать":"Сохранить";
+   button.textContent = !account.staff_role && needsReview ? (request.auto_link_pending?"Подтвердить и выдать роль":request.card?"Привязать и выдать":"Создать дело и выдать") : !account.staff_role?"Выдать":"Сохранить";
    button.disabled = true;
    select.addEventListener("change", () => { button.disabled = !select.value || select.value === assignedRole; });
    button.addEventListener("click", async () => {
