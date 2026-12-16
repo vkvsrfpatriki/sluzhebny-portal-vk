@@ -1317,8 +1317,14 @@ Object.entries(pages).forEach(([id,p]) => {
 const portalPages = new Set(["reports","rating","profile","notifications","portalReportsQueue","portalLeadership","portalRules","portalPayroll","vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary","vkMemo"]);
 function go(id) {
  const manualNav=document.getElementById("vkRosterOpen");
- const leadershipPages = new Set(["vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary"]);
- if (leadershipPages.has(id) && !canAssignRoles()) return;
+ const leadershipPages = new Set(["vkRoster","vkStaffProfile","vkHQ","vkManualWork","manualStaffProfile","vkSummary","portalReportsQueue","portalLeadership","portalRules","portalPayroll"]);
+ if (leadershipPages.has(id)) {
+  if (!staffCommandRoles.includes(accountRole)) return;
+  if (staffView !== "leadership") {
+   staffView = "leadership";
+   updatePortalMode();
+  }
+ }
  if(id==="home" && manualNav && !manualNav.hidden && typeof manualNav.onclick==="function"){manualNav.click();return;}
  const page = id==="home" ? (manualNav && !manualNav.hidden ? "vkRoster" : "rating") : id;
  if (!portalPages.has(page)) return;
