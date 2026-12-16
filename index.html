@@ -5166,6 +5166,41 @@ function setupManualRankSelect(){
  field.replaceWith(select);
 }
 
+function setupArchiveRestoreAction(){
+ const profile=document.getElementById("manualStaffProfile");
+ const form=document.getElementById("manualProfileForm");
+ const button=document.getElementById("manualDismiss");
+ const status=form?.querySelector('[role="status"]');
+ const sync=()=>{
+  if(!profile || !form || !button || profile.hidden)return;
+  const archived=form.elements.service_status.value==="dismissed";
+  button.hidden=false;
+  button.textContent=archived?"Восстановить из архива":"Удалить сотрудника";
+  button.style.background=archived?"#245b48":"#652d32";
+  button.style.borderColor=archived?"#5fae8c":"#a45459";
+ };
+ if(!profile||!form||!button)return;
+ new MutationObserver(sync).observe(profile,{attributes:true,attributeFilter:["hidden"]});
+ form.elements.service_status.addEventListener("change",sync);
+ button.onclick=async()=>{
+  if(!canAssignRoles())return;
+  const staticValue=form.elements.player_static.value.trim();
+  const archived=form.elements.service_status.value==="dismissed";
+  const action=archived?"Восстановить сотрудника из архива":"Переместить сотрудника в архив";
+  if(!staticValue||button.disabled||!window.confirm(action+"?"))return;
+  button.disabled=true;
+  try{
+   const {error}=await client.from("portal_manual_staff").update({service_status:archived?"active":"dismissed"}).eq("player_static",staticValue).select("id").single();
+   if(error)throw error;
+   if(status)status.textContent=archived?"Сотрудник восстановлен из архива.":"Сотрудник перемещён в архив.";
+   if(archived){form.elements.service_status.value="active";sync();}
+   document.getElementById("vkRosterOpen").click();
+  }catch{if(status)status.textContent=archived?"Не удалось восстановить сотрудника. Возможно, статик уже занят.":"Не удалось переместить сотрудника в архив.";}
+  finally{button.disabled=false;sync();}
+ };
+ sync();
+}
+
 window.setTimeout(() => {
  if (authLoading.hidden) return;
  document.getElementById("portalLoadingText").textContent = "Портал долго не отвечает.";
@@ -5174,6 +5209,7 @@ window.setTimeout(() => {
 init();
 setupPasswordVisibility();
 setupManualRankSelect();
+setupArchiveRestoreAction();
 
 </script>
 </body></html>
