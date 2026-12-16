@@ -208,11 +208,13 @@ main{padding:24px;max-width:1600px;width:100%;margin:auto}
 .portalPdfDanger{color:#ffd4cf;border-color:#984f47}
 .reportPdfStage{position:absolute!important;left:-100000px;top:0;display:block!important;pointer-events:none}
 @media(max-width:700px){.hero{flex-wrap:wrap;gap:12px}.heroStats{display:flex;flex-wrap:wrap;margin-left:0}.heroStats .stat{min-width:0}}
-.portalGate.portalPhotoLogin{max-width:none;min-height:100vh;min-height:100svh;margin:0;padding:24px;display:grid;place-items:center;border:0;border-radius:0;background:#091225 linear-gradient(180deg,#06102180,#060d1bcf);background-image:linear-gradient(180deg,#06102180,#060d1bcf),url("https://upload.wikimedia.org/wikipedia/commons/thumb/f/fa/Brick_entrance_of_Public_Municipal_Department%2C_Amsterdam_city_-_free_photo%2C_Fons_Heijnsbroek.jpg/1280px-Brick_entrance_of_Public_Municipal_Department%2C_Amsterdam_city_-_free_photo%2C_Fons_Heijnsbroek.jpg");background-position:center;background-size:cover}
+ .portalGate.portalPhotoLogin{max-width:none;min-height:100vh;min-height:100svh;margin:0;padding:24px;display:grid;place-items:center;border:0;border-radius:0;background:#091225 linear-gradient(180deg,#06102180,#060d1bcf);background-image:linear-gradient(90deg,#061021d9 0%,#061021a8 42%,#060d1b55 100%),url("./login-welcome.png");background-position:center;background-size:cover}
 .portalGate.portalPhotoLogin[hidden]{display:none!important}
 .portalLoginCard{width:min(100%,430px);padding:34px 30px 30px;text-align:center;background:#101a33f5;color:#f7f9ff;border:1px solid #8297c12b;border-radius:20px;box-shadow:0 24px 64px #0007}
 .portalLoginEmblem{display:block;color:#f6c85a;font-size:37px;line-height:1;margin-bottom:14px}
 .portalLoginCard h1{margin:0;font-size:clamp(23px,5vw,31px);line-height:1.15}
+ .portalWelcome{margin:0 0 15px!important;color:#d9bd72!important;font-size:13px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+ .passwordControl{display:flex;align-items:stretch;gap:7px}.passwordControl input{min-width:0;flex:1}.passwordToggle{flex:0 0 44px;padding:0 7px;border:1px solid #405b43;border-radius:8px;background:#17251b;color:#cbd7cb;font-size:18px;line-height:1}.passwordToggle:hover{border-color:#87a27b;color:#fff}.passwordToggle:focus-visible{outline:2px solid #c0d2ff;outline-offset:2px}
 .portalLoginCard h2{font-size:20px;margin:20px 0 8px}
 .portalLoginCard p{color:#c7d2e8}
 #portalAuthStatus:empty{display:none}
@@ -689,6 +691,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
 <section id="portalGate" class="portalGate portalPhotoLogin" aria-labelledby="portalLoginTitle" hidden>
  <div class="portalLoginCard">
+ <p class="portalWelcome">Добро пожаловать в военный комиссариат</p>
  <span class="portalLoginEmblem" aria-hidden="true"><img src="./logo-vk.png" alt="" class="portalLogoImage"></span>
  <h1 id="portalLoginTitle">Военный Комиссариат</h1>
  <p id="portalAuthStatus" role="status"></p><button id="portalRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button>
@@ -5128,12 +5131,37 @@ function setupReportDrafts(){
  }
 }
 
+function setupPasswordVisibility(){
+ document.querySelectorAll('input[type="password"]').forEach(input=>{
+  if(input.dataset.visibilityReady)return;
+  input.dataset.visibilityReady="true";
+  const control=document.createElement("span");
+  control.className="passwordControl";
+  input.parentNode.insertBefore(control,input);
+  control.append(input);
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="passwordToggle";
+  button.setAttribute("aria-label","Показать пароль");
+  button.textContent="◉";
+  button.addEventListener("click",()=>{
+   const visible=input.type==="text";
+   input.type=visible?"password":"text";
+   button.textContent=visible?"◉":"◌";
+   button.setAttribute("aria-label",visible?"Показать пароль":"Скрыть пароль");
+   button.setAttribute("aria-pressed",String(!visible));
+  });
+  control.append(button);
+ });
+}
+
 window.setTimeout(() => {
  if (authLoading.hidden) return;
  document.getElementById("portalLoadingText").textContent = "Портал долго не отвечает.";
  document.getElementById("portalLoadingRetry").hidden = false;
 },12000);
 init();
+setupPasswordVisibility();
 
 </script>
 </body></html>
