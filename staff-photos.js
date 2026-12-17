@@ -45,7 +45,7 @@ export function setupPhotos({client,user,leader,direct}) {
  const byId=id=>document.getElementById(id);
  const own=byId('myPhoto'), queue=byId('photoQueue'), file=byId('photoFile');
  const detail=byId('photoReview'), preview=byId('photoPreview');
- let records=[],epoch=0,selection=0,busy=false;
+ let records=[],epoch=0,selection=0,busy=false,releaseCrop=null;
  const node=(type,value,cls='')=>{
   const n=document.createElement(type);n.className=cls;n.textContent=value;return n;
  };
@@ -119,6 +119,7 @@ export function setupPhotos({client,user,leader,direct}) {
   }
  }
  function clearPreview(){
+  releaseCrop?.();releaseCrop=null;
   selection++;preview.replaceChildren();file.value='';
  }
  function clear(){
@@ -165,18 +166,63 @@ export function setupPhotos({client,user,leader,direct}) {
   try{
    bitmap=await readPortrait(selected);
    if(seq!==selection)return;
-   const side=Math.min(bitmap.width,bitmap.height);
    const canvas=document.createElement('canvas');canvas.width=canvas.height=384;
    const ctx=canvas.getContext('2d',{alpha:false});
-   ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,384,384);
-   const picture=await encodePortrait(canvas,ctx);
-   if(seq!==selection)return;
+   if(!ctx)throw new Error('canvas');
+   const source=bitmap;
+   releaseCrop=()=>source.close?.();
+   bitmap=null;
+   canvas.style.cssText='display:block;width:min(100%,384px);height:auto;aspect-ratio:1;touch-action:none;cursor:grab;border-radius:12px;border:2px solid #79d5ad;margin:12px 0';
+   canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Предпросмотр обрезанного фото');
+   const editor=node('div','','photoCropEditor');
+   editor.style.cssText='width:100%;min-width:0';
+   const hint=node('p','Перемещайте фото пальцем или мышью. Ползунками настройте масштаб и положение.','muted');
+   const controls=node('div','','photoCropControls');
+   const slider=(title,min,max,value,step)=>{
+    const label=node('label',title);
+    label.style.cssText='display:grid;gap:6px;margin:12px 0;max-width:384px';
+    const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.value=value;input.step=step;
+    input.style.cssText='width:100%;min-height:32px';label.append(input);controls.append(label);return input;
+   };
+   const zoom=slider('Масштаб',1,4,1,0.01);
+   const horizontal=slider('Положение по горизонтали',0,1,0.5,0.001);
+   const vertical=slider('Положение по вертикали',0,1,0.5,0.001);
+   const draw=()=>{
+    const side=Math.min(source.width,source.height)/Number(zoom.value);
+    const x=(source.width-side)*Number(horizontal.value),y=(source.height-side)*Number(vertical.value);
+    ctx.drawImage(source,x,y,side,side,0,0,384,384);
+   };
+   for(const input of [zoom,horizontal,vertical])input.oninput=draw;
+   let drag=null;
+   canvas.onpointerdown=e=>{
+    if(drag||send.disabled)return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,h:Number(horizontal.value),v:Number(vertical.value)};
+    canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';
+   };
+   canvas.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const side=Math.min(source.width,source.height)/Number(zoom.value),scale=side/canvas.getBoundingClientRect().width;
+    horizontal.value=source.width===side?0.5:Math.max(0,Math.min(1,drag.h-(e.clientX-drag.x)*scale/(source.width-side)));
+    vertical.value=source.height===side?0.5:Math.max(0,Math.min(1,drag.v-(e.clientY-drag.y)*scale/(source.height-side)));
+    draw();
+   };
+   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{drag=null;canvas.style.cursor='grab'};
    const publish=direct();
-   const send=button(publish?'Сохранить фото':'Отправить на проверку',()=>{
-    const r=records.find(row=>row.uid===user());
-    if(r)change(r,publish?'publish':'submit',preview,picture);
+   const note=node('p','','photoNotice');
+   const send=button(publish?'Сохранить фото':'Отправить на проверку',async()=>{
+    if(send.disabled)return;
+    send.disabled=true;controls.inert=true;note.textContent='Подготавливаем обрезанное фото…';
+    try{
+     const picture=await encodePortrait(canvas,ctx);
+     if(seq!==selection)return;
+     const r=records.find(row=>row.uid===user());
+     if(r)await change(r,publish?'publish':'submit',preview,picture);
+     note.textContent='';
+    }catch{if(seq===selection)note.textContent='Не удалось подготовить фото. Попробуйте ещё раз.'}
+    finally{send.disabled=false;controls.inert=false}
    });
-   preview.replaceChildren(image(picture,'Предпросмотр'),send,button('Отмена',clearPreview,true));
+   editor.append(hint,canvas,controls,send,button('Отмена',clearPreview,true),note);
+   preview.replaceChildren(editor);draw();
   }catch(error){
    if(seq!==selection)return;
    preview.textContent=!bitmap?'Не удалось открыть фото. Сохраните его как JPG или PNG и выберите снова.':
