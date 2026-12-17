@@ -689,18 +689,18 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 @media print{main .page::before{display:none!important}}
 /* Desktop-only panorama; the existing mobile scenery is unchanged. */
 @media screen and (min-width:1051px){
- main .page{--section-image:url('work-desktop.jpg');--section-position:50% 48%}
- #vkRoster{--section-image:url('staff-desktop.jpg');--section-position:50% 48%}
- #vkManualWork{--section-image:url('work-desktop.jpg')}
- #vkSummary,#vkHQ{--section-image:url('summary-desktop.jpg')}
- #reports{--section-image:url('work-desktop.jpg')}
- #rating{--section-image:url('honor-desktop.jpg')}
- #portalPayroll{--section-image:url('finance-desktop.jpg')}
- #portalLeadership{--section-image:url('summary-desktop.jpg')}
- #portalRules,#vkMemo,#training{--section-image:url('training-desktop.jpg')}
- #portalReportsQueue,#portalPromotionQueue,#archive{--section-image:url('review-desktop.jpg')}
- #profile,#manualStaffProfile,#vkStaffProfile,#staff{--section-image:url('staff-desktop.jpg')}
- #notifications{--section-image:url('work-desktop.jpg')}
+ main .page{--section-image:url('work-desktop.webp');--section-position:50% 48%}
+ #vkRoster{--section-image:url('staff-desktop.webp');--section-position:50% 48%}
+ #vkManualWork{--section-image:url('work-desktop.webp')}
+ #vkSummary,#vkHQ{--section-image:url('summary-desktop.webp')}
+ #reports{--section-image:url('work-desktop.webp')}
+ #rating{--section-image:url('honor-desktop.webp')}
+ #portalPayroll{--section-image:url('finance-desktop.webp')}
+ #portalLeadership{--section-image:url('summary-desktop.webp')}
+ #portalRules,#vkMemo,#training{--section-image:url('training-desktop.webp')}
+ #portalReportsQueue,#portalPromotionQueue,#archive{--section-image:url('review-desktop.webp')}
+ #profile,#manualStaffProfile,#vkStaffProfile,#staff{--section-image:url('staff-desktop.webp')}
+ #notifications{--section-image:url('work-desktop.webp')}
  main .page.active{
   background-image:linear-gradient(180deg,rgba(9,20,25,.22),rgba(14,25,31,.91) 430px,#111c20 800px),var(--section-image);
   background-size:100% 100%,100% auto;
@@ -712,7 +712,7 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  }
  #vkRoster .manualPersonCard{background:rgba(27,39,52,.97)}
  #portalGate.portalPhotoLogin{
-  background-image:linear-gradient(90deg,#061021d9 0%,#061021a8 42%,#060d1b55 100%),url('staff-desktop.jpg');
+  background-image:linear-gradient(90deg,#061021d9 0%,#061021a8 42%,#060d1b55 100%),url('staff-desktop.webp');
   background-position:center;background-size:cover;
  }
 }
@@ -1363,6 +1363,7 @@ function go(id) {
  document.querySelectorAll("main .page.active").forEach(panel => panel.classList.remove("active"));
  target.classList.add("active");
  if(page==="profile")window.dispatchEvent(new Event("vk-profile-open"));
+ if(page==="rating")window.dispatchEvent(new Event("vk-board-open"));
  document.querySelectorAll("#nav button").forEach(button => {
   const active = button.dataset.page === (page === "profile" ? "reports" : page);
   button.classList.toggle("active",active);
@@ -2771,9 +2772,20 @@ async function loadWeeklyTop(){
  const manage=canAssignRoles();
  status.textContent="Загружаем доску почёта…";
  try{
-  const {makeBoard}=await import("./honor-board.js?v=1");
+  const {makeBoard}=await import("./honor-board.js?v=2");
   if(version!==weeklyTopVersion)return;
-  const {url,description}=await makeBoard(client,start,end,category,manage);
+  const {url,description}=await makeBoard(client,start,end,category,manage,(sections)=>{
+   if(version!==weeklyTopVersion)return;
+   const list=document.createElement('div');list.className='panel';
+   const period=document.createElement('p');period.textContent=start+' — '+end;list.append(period);
+   for(const section of sections){
+    const heading=document.createElement('h3');heading.textContent=section.title;list.append(heading);
+    const rows=category==='honors'?section.rows.filter(r=>r.value>0&&r.value===section.rows[0]?.value):section.rows;
+    if(!rows.length){const empty=document.createElement('p');empty.textContent='Пока нет результатов';list.append(empty);continue;}
+    for(const row of rows){const line=document.createElement('p');line.textContent=row.name+' · '+row.score;list.append(line);}
+   }
+   target.replaceChildren(list);status.textContent='Результаты загружены. Подготавливаем изображение…';
+  });
   if(version!==weeklyTopVersion||!accountRole||manage!==canAssignRoles()){
    URL.revokeObjectURL(url);return;
   }
@@ -2791,10 +2803,14 @@ async function loadWeeklyTop(){
    document.body.append(a);a.click();a.remove();
   };
  }catch{
-  if(version===weeklyTopVersion)status.textContent="Не удалось загрузить доску почёта. Выбери неделю ещё раз.";
+  if(version===weeklyTopVersion){
+   status.textContent=target.hasChildNodes()?'Результаты доступны выше. Не удалось подготовить PNG. ':'Не удалось загрузить доску почёта. ';
+   const retry=document.createElement('button');retry.type='button';retry.className='action secondary';retry.textContent='Повторить';retry.onclick=loadWeeklyTop;status.append(retry);
+  }
  }
 }
 
+window.addEventListener('vk-board-open',loadWeeklyTop);
 const pdfJsPath = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
 let pdfJsModule;
 function loadPdfJs(){
@@ -4342,7 +4358,6 @@ document.getElementById("vkHQOpen").onclick=()=>{if(!enterLeadershipView())retur
    refreshWeeklyRules();
    loadHomeWeeklySummary();
   }
-  if (event.target.closest('[data-page="rating"],[data-go="rating"]')) loadWeeklyTop();
  });
  setBonusWeek(-1);
  bonusForm.addEventListener("submit",calculateBonuses);

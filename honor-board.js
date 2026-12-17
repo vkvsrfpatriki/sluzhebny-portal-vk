@@ -27,17 +27,33 @@ async function portrait(base64){
  img.src="data:image/webp;base64,"+base64;
  try{await img.decode();return img}catch{return null}
 }
-export async function makeBoard(client,start,end,category,manage){
+const boardDataCache=new WeakMap();
+function limited(request,ms,fallback){
+ let timer;
+ return Promise.race([Promise.resolve(request),new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),ms)})]).finally(()=>clearTimeout(timer));
+}
+export async function makeBoard(client,start,end,category,manage,onResults=()=>{}){
  const overview=category==="honors";
  const ids=overview?Object.keys(categories):[category];
  const args={start_date:start,end_date:end};
- const [directory,photos,...results]=await Promise.all([
-  client.from("portal_manual_staff").select("id,full_name,rank,position"),
-  Promise.resolve(client.rpc("vk_photo_list",{manage})).then(r=>r,()=>({data:[]})),
-  ...ids.map(id=>id==="overall"?client.rpc("portal_weekly_leaderboard",args):
-   client.rpc("portal_weekly_category_leaderboard",{...args,category:id}))
- ]);
+ let cache=boardDataCache.get(client);
+ if(!cache){cache=new Map();boardDataCache.set(client,cache)}
+ const cached=(id)=>{
+  const key=start+':'+end+':'+id;
+  const old=cache.get(key);
+  if(old&&Date.now()-old.time<60000)return old.promise;
+  const request=id==='overall'?client.rpc('portal_weekly_leaderboard',args):client.rpc('portal_weekly_category_leaderboard',{...args,category:id});
+  const promise=limited(request,20000,{error:{message:'Превышено время ожидания'}}).then(r=>{if(r.error)cache.delete(key);return r},e=>{cache.delete(key);throw e});
+  cache.set(key,{time:Date.now(),promise});return promise;
+ };
+ const results=await Promise.all(ids.map(cached));
  if(results.some(r=>r.error))throw Error("Не удалось загрузить результаты. Повторите выбор недели.");
+ onResults(ids.map((id,i)=>({title:categories[id][0],rows:(results[i].data||[]).filter(r=>!commissioner(r.position)).map(r=>({name:r.name,value:Number(id==='overall'?r.points:r.total)||0,score:label(id,Number(id==='overall'?r.points:r.total)||0)}))})));
+ const optional=request=>limited(request,2500,{data:[]}).catch(()=>({data:[]}));
+ const [directory,photos]=await Promise.all([
+  optional(client.from('portal_manual_staff').select('id,full_name,rank,position')),
+  optional(client.rpc('vk_photo_list',{manage}))
+ ]);
  const staff=new Map(),excluded=new Set();
  for(const p of directory.data||[]){
   const name=key(p.full_name);
