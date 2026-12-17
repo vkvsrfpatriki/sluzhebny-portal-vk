@@ -687,6 +687,20 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  }
 }
 @media print{main .page::before{display:none!important}}
+/* Desktop-only panorama; the existing mobile scenery is unchanged. */
+@media screen and (min-width:1051px){
+ #vkRoster{--section-image:url('staff-desktop.jpg');--section-position:50% 48%}
+ #vkRoster.page.active{
+  background-image:linear-gradient(180deg,rgba(9,20,25,.22),rgba(14,25,31,.91) 430px,#111c20 800px),var(--section-image);
+  background-size:100% 100%,100% auto;
+ }
+ #vkRoster.page.active::before{
+  height:clamp(190px,19vw,300px);
+  background-image:linear-gradient(90deg,rgba(8,18,22,.20),rgba(8,18,22,.05)),var(--section-image);
+  background-position:center,50% 48%;
+ }
+ #vkRoster .manualPersonCard{background:rgba(27,39,52,.97)}
+}
 </style></head>
 <body>
 <div id="portalLoading" role="status" style="padding:20px;text-align:center"><span id="portalLoadingText">Проверяем вход…</span> <button id="portalLoadingRetry" class="action secondary" type="button" hidden onclick="location.reload()">Повторить</button></div>
