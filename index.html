@@ -689,17 +689,32 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
 @media print{main .page::before{display:none!important}}
 /* Desktop-only panorama; the existing mobile scenery is unchanged. */
 @media screen and (min-width:1051px){
+ main .page{--section-image:url('work-desktop.jpg');--section-position:50% 48%}
  #vkRoster{--section-image:url('staff-desktop.jpg');--section-position:50% 48%}
- #vkRoster.page.active{
+ #vkManualWork{--section-image:url('work-desktop.jpg')}
+ #vkSummary,#vkHQ{--section-image:url('summary-desktop.jpg')}
+ #reports{--section-image:url('work-desktop.jpg')}
+ #rating{--section-image:url('honor-desktop.jpg')}
+ #portalPayroll{--section-image:url('finance-desktop.jpg')}
+ #portalLeadership{--section-image:url('summary-desktop.jpg')}
+ #portalRules,#vkMemo,#training{--section-image:url('training-desktop.jpg')}
+ #portalReportsQueue,#portalPromotionQueue,#archive{--section-image:url('review-desktop.jpg')}
+ #profile,#manualStaffProfile,#vkStaffProfile,#staff{--section-image:url('staff-desktop.jpg')}
+ #notifications{--section-image:url('work-desktop.jpg')}
+ main .page.active{
   background-image:linear-gradient(180deg,rgba(9,20,25,.22),rgba(14,25,31,.91) 430px,#111c20 800px),var(--section-image);
   background-size:100% 100%,100% auto;
  }
- #vkRoster.page.active::before{
+ main .page.active::before{
   height:clamp(190px,19vw,300px);
   background-image:linear-gradient(90deg,rgba(8,18,22,.20),rgba(8,18,22,.05)),var(--section-image);
   background-position:center,50% 48%;
  }
  #vkRoster .manualPersonCard{background:rgba(27,39,52,.97)}
+ #portalGate.portalPhotoLogin{
+  background-image:linear-gradient(90deg,#061021d9 0%,#061021a8 42%,#060d1b55 100%),url('staff-desktop.jpg');
+  background-position:center;background-size:cover;
+ }
 }
 </style></head>
 <body>
