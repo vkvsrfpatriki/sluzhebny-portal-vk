@@ -1364,6 +1364,7 @@ function go(id) {
  target.classList.add("active");
  if(page==="profile")window.dispatchEvent(new Event("vk-profile-open"));
  if(page==="rating")window.dispatchEvent(new Event("vk-board-open"));
+ if(page==="reports")window.dispatchEvent(new Event("vk-reports-open"));
  document.querySelectorAll("#nav button").forEach(button => {
   const active = button.dataset.page === (page === "profile" ? "reports" : page);
   button.classList.toggle("active",active);
@@ -2125,6 +2126,26 @@ function syncAccountProfile(data){
  refreshWeeklyReport();
  renderHomeWeeklyPoints();
 }
+let rankRefresh=null;
+async function refreshCurrentRank(){
+ if(!client||!accountId||!accountRole)return;
+ if(rankRefresh)return rankRefresh;
+ const owner=accountId;
+ const task=(async()=>{
+  const {data,error}=await client.from('portal_accounts').select('game_rank').eq('user_id',owner).single();
+  if(error||owner!==accountId||!accountRole)return;
+  const rank=data.game_rank||'';
+  if(rank===currentProfile.rank)return;
+  currentProfile.rank=rank;
+  selfProfileForm.elements.player_rank.value=rank;
+  document.querySelector('[data-report-field="currentRank"]').value=rank;
+  syncWeeklyProfile();syncPromotionRankOptions();refreshReport();refreshWeeklyReport();
+ })();
+ rankRefresh=task;
+ try{await task}finally{if(rankRefresh===task)rankRefresh=null}
+}
+window.addEventListener('vk-reports-open',refreshCurrentRank);
+window.addEventListener('focus',()=>{if(document.getElementById('reports').classList.contains('active'))refreshCurrentRank()});
 
 async function loadManagedLog(){
  const version = ++managedLogVersion;
@@ -3297,9 +3318,11 @@ async function downloadReportPdf(button, documentId, statusId, filename){
 document.getElementById("reportPdf").addEventListener("click",(event) => {
  downloadReportPdf(event.currentTarget,"reportDocument","reportExportStatus","raport-na-povyshenie.pdf");
 });
-document.getElementById("weeklyPdf").addEventListener("click",(event) => {
+document.getElementById("weeklyPdf").addEventListener("click",async(event) => {
+ const button=event.currentTarget;
+ await refreshCurrentRank();
  if (!weeklyField("end").reportValidity()) return;
- downloadReportPdf(event.currentTarget,"weeklyDocument","weeklyExportStatus","ezhenedelny-otchet.pdf");
+ downloadReportPdf(button,"weeklyDocument","weeklyExportStatus","ezhenedelny-otchet.pdf");
 });
 
 let reportTextFont;
@@ -3600,6 +3623,7 @@ async function copyWeeklyReportText(){
 weeklyTextButton.addEventListener("click",copyWeeklyReportText);
 
 async function submitReport(button){
+ await refreshCurrentRank();
  const kind = button.dataset.submitReport;
  const status = document.querySelector('[data-report-submit-status="'+kind+'"]');
  if (!accountRole || !accountId || button.disabled || !validateReport(kind)) return;
