@@ -687,6 +687,17 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  }
 }
 @media print{main .page::before{display:none!important}}
+.weeklyProgress{margin:14px 0 18px;padding:16px;border:1px solid #405954;border-radius:12px;background:#14252a;display:grid;gap:9px}
+.weeklyProgress h4,.weeklyProgress p{margin:0}
+.weeklyProgress progress{width:100%;height:13px;border:0;border-radius:20px;overflow:hidden;accent-color:#d6b66e}
+.weeklyProgress progress::-webkit-progress-bar{background:#29393c;border-radius:20px}
+.weeklyProgress progress::-webkit-progress-value{background:#d6b66e;border-radius:20px}
+.weeklyProgress[data-complete=true] progress{accent-color:#79d5ad}
+.weeklyProgress[data-complete=true] progress::-webkit-progress-value{background:#79d5ad}
+.weeklyProgress[data-complete=true] #weeklyProgressMinimum{color:#79d5ad}
+#weeklyMissingEvidence[hidden]{display:none!important}
+.catalogItem[data-missing-evidence=true]{outline:2px solid #d6b66e;outline-offset:2px;scroll-margin-block:100px}
+@media print{.weeklyProgress{display:none!important}}
 /* Desktop-only panorama; the existing mobile scenery is unchanged. */
 @media screen and (min-width:1051px){
  main .page{--section-image:url('work-desktop.webp');--section-position:50% 48%}
@@ -1226,6 +1237,15 @@ Object.entries(pages).forEach(([id,p]) => {
       <div class="reportPointsMeter"><output id="weeklyPoints" aria-live="polite"></output></div>
       <label><input type="checkbox" id="weeklyShowPoints" checked> Указывать баллы в документе</label>
       <p id="weeklyPlan" class="muted" aria-live="polite"></p>
+      <section id="weeklyProgress" class="weeklyProgress" aria-labelledby="weeklyProgressTitle">
+       <h4 id="weeklyProgressTitle">Прогресс за неделю</h4>
+       <p id="weeklyProgressPeriod" class="muted"></p>
+       <strong id="weeklyProgressMinimum"></strong>
+       <progress id="weeklyProgressBar" max="100" value="0" aria-label="Выполнение недельного минимума"></progress>
+       <p id="weeklyProgressTarget"></p>
+       <p id="weeklyProgressWorks" aria-live="polite"></p>
+       <button type="button" class="action secondary" id="weeklyMissingEvidence" hidden>Показать без доказательств</button>
+      </section>
       <div id="weeklyActions"></div>
      </div>
      <div class="panel">
@@ -1817,6 +1837,25 @@ function updateWeeklyEvidenceHints(){
   review.hidden = !feedback;
  });
 }
+function weeklyMissingEvidenceRows(){
+ return weeklyRows.filter((row,index)=>weeklyActions[index].count>0&&weeklyActionAllowed(weeklyActions[index])&&!reportEvidenceLinks(row.querySelector('textarea').value).length);
+}
+function updateWeeklyProgress(points,count,rules){
+ const minimum=Math.max(0,Number(rules.minimum)||0),target=Math.max(0,Number(rules.target)||0);
+ const remaining=Math.max(0,minimum-points),percent=minimum?Math.min(100,Math.floor(points/minimum*100)):100;
+ const missing=weeklyMissingEvidenceRows();
+ const missingCount=missing.reduce((total,row)=>total+weeklyActions[Number(row.dataset.weekAction)].count,0);
+ const box=document.getElementById('weeklyProgress');box.dataset.complete=String(points>=minimum);
+ const date=value=>value?value.split('-').reverse().join('.'):'—';
+ document.getElementById('weeklyProgressPeriod').textContent=date(weeklyField('start').value)+' — '+date(weeklyField('end').value);
+ document.getElementById('weeklyProgressMinimum').textContent=points+' / '+minimum+' баллов · '+(remaining?'до минимума осталось '+remaining:'Минимум выполнен')+' · '+percent+'%';
+ document.getElementById('weeklyProgressBar').value=percent;
+ document.getElementById('weeklyProgressTarget').textContent='Норма: '+target+' баллов · '+(points<target?'осталось '+(target-points):'Норма выполнена');
+ document.getElementById('weeklyProgressWorks').textContent='Добавлено работ: '+count+(missingCount?' · Без доказательств: '+missingCount:count?' · Доказательства добавлены ко всем видам работ':' · Добавьте выполненные работы');
+ const button=document.getElementById('weeklyMissingEvidence');button.hidden=!missing.length;
+ button.textContent='Показать без доказательств ('+missingCount+')';
+ for(const row of weeklyRows)if(!missing.includes(row))delete row.dataset.missingEvidence;
+}
 function refreshWeeklyReport(){
  const thanksIndex = weeklyActions.findIndex(action => action.id === "thanks");
  if (thanksIndex >= 0) {
@@ -1843,6 +1882,7 @@ function refreshWeeklyReport(){
  document.getElementById("weeklyPoints").textContent = points+" баллов за неделю";
  const rules = weeklyRulesFor(weeklyField("start").value);
  document.getElementById("weeklyPlan").textContent = "План по баллам: "+points+" / "+rules.minimum+" минимум · "+rules.target+" норма";
+ updateWeeklyProgress(points,count,rules);
  const groups = weeklyGroups.map((title, group) => {
   const items = weeklyActions.map((action, index) => {
    if (!action.count || action.group !== group || (action.senior && !seniorAccess)) return "";
@@ -1898,6 +1938,17 @@ weeklyPage.addEventListener("input",(event) => {
  refreshWeeklyReport();
 });
 weeklyPage.addEventListener("click", (event) => {
+ if(event.target.closest('#weeklyMissingEvidence')){
+  const missing=weeklyMissingEvidenceRows();
+  for(const row of missing){
+   row.dataset.missingEvidence='true';
+   const group=row.closest('.catalogGroup');if(group)group.open=true;
+   row.querySelector('.catalogEvidence').open=true;
+  }
+  const field=missing[0]?.querySelector('textarea');
+  if(field){field.focus({preventScroll:true});field.scrollIntoView({block:'center',behavior:'smooth'})}
+  return;
+ }
  const jump = event.target.closest("[data-weekly-jump]");
  if (jump) {
   const target = document.getElementById(jump.dataset.weeklyJump);
