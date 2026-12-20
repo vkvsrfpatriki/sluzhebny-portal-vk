@@ -2039,6 +2039,12 @@ let setupPayroll,renderItemReview;
 let payroll;
 // Use only the project's publishable key here.
 const config = {"url":"https://zrcimhwyrunblodtssne.supabase.co","publishableKey":"sb_publishable_VQZm8JVpSO1xVY2g4_Y0IQ_e-0ucq3K"};
+function portalWithTimeout(task,milliseconds,message){
+ let timer;
+ return Promise.race([Promise.resolve(task),new Promise((_,reject)=>{
+  timer=setTimeout(()=>{const error=new Error(message);error.code='PORTAL_TIMEOUT';reject(error)},milliseconds);
+ })]).finally(()=>clearTimeout(timer));
+}
 const gate = document.getElementById("portalGate");
 const authLoading = document.getElementById("portalLoading");
 const shell = document.querySelector(".shell");
@@ -2564,15 +2570,16 @@ async function showAccount(session){
   }
   return;
  }
+ document.getElementById('portalLoadingText').textContent='Загружаем аккаунт…';
  const [{data,error},setup] = await Promise.all([
-  client.from("portal_accounts").select("role,game_name,game_rank,game_static,game_position").eq("user_id",session.user.id).single(),
-  client.rpc("portal_can_set_first_chief")
+  portalWithTimeout(client.from("portal_accounts").select("role,game_name,game_rank,game_static,game_position").eq("user_id",session.user.id).single(),20000,'Сервер аккаунтов не ответил за 20 секунд. Нажмите «Повторить».').catch(error=>({data:null,error})),
+  portalWithTimeout(client.rpc("portal_can_set_first_chief"),3000,'setup timeout').catch(()=>({data:false,error:true}))
  ]);
  if (version !== stateVersion) return;
  if (error) {
   authLoading.hidden = true;
   gate.hidden = false;
-  message.textContent = "Не удалось загрузить аккаунт.";
+  message.textContent = error.code==='PORTAL_TIMEOUT'?error.message:"Не удалось загрузить аккаунт.";
   document.getElementById("portalRetry").hidden = false;
   return;
  }
@@ -3977,11 +3984,15 @@ async function init(){
   return;
  }
  try {
-  ({setupPayroll,renderItemReview}=await import("./weekly-payroll.js?v=19"));
-  const {createClient} = await import("./vendor/supabase-2.119.2.js")
-   .catch(() => import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"));
+  document.getElementById('portalLoadingText').textContent='Загружаем файлы портала…';
+  const [payrollModule,{createClient}]=await portalWithTimeout(Promise.all([
+   import('./weekly-payroll.js?v=19'),
+   import('./vendor/supabase-2.119.2.js').catch(()=>import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'))
+  ]),20000,'Файлы портала не загрузились за 20 секунд. Нажмите «Повторить».');
+  ({setupPayroll,renderItemReview}=payrollModule);
   client = createClient(config.url,config.publishableKey,{auth:{detectSessionInUrl:false}});
-  const {data,error} = await client.auth.getSession();
+  document.getElementById('portalLoadingText').textContent='Восстанавливаем вход…';
+  const {data,error} = await portalWithTimeout(client.auth.getSession(),20000,'Не удалось восстановить вход за 20 секунд. Закройте другие вкладки портала и нажмите «Повторить».');
   if (error) throw error;
   await showAccount(data.session);
   import("./staff-photos.js?v=4").then(({setupPhotos})=>{
@@ -3993,14 +4004,20 @@ async function init(){
     setTimeout(() => {
      // A session may be confirmed again when this tab regains focus.
      if (event === "SIGNED_IN" && session?.user?.id === accountId) return;
-     showAccount(session);
+     showAccount(session).catch(error=>{
+      authLoading.hidden=true;shell.hidden=true;gate.hidden=false;
+      message.textContent=error.code==='PORTAL_TIMEOUT'?error.message:'Не удалось загрузить аккаунт. Нажмите «Повторить».';
+      document.getElementById('portalRetry').hidden=false;
+     });
     },0);
    }
   });
- } catch {
+ } catch(error) {
   authLoading.hidden = true;
   gate.hidden = false;
-  message.textContent = "Не удалось подключиться к порталу.";
+  shell.hidden=true;
+  loginForm.hidden=signup.hidden=resetForm.hidden=true;
+  message.textContent = error.code==='PORTAL_TIMEOUT'?error.message:"Не удалось подключиться к порталу. Нажмите «Повторить».";
   document.getElementById("portalRetry").hidden = false;
   return;
  }
