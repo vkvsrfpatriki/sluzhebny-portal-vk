@@ -687,6 +687,8 @@ body>.portalGate.portalPhotoLogin,body>.portalLoading{flex:1;min-height:0}
  }
 }
 @media print{main .page::before{display:none!important}}
+.discordEvidenceDate{display:block;font-size:12px;line-height:1.5;margin:3px 0;opacity:.85}
+.discordEvidenceDates p{margin:8px 0;overflow-wrap:anywhere}
 .weeklyProgress{margin:14px 0 18px;padding:16px;border:1px solid #405954;border-radius:12px;background:#14252a;display:grid;gap:9px}
 .weeklyProgress h4,.weeklyProgress p{margin:0}
 .weeklyProgress progress{width:100%;height:13px;border:0;border-radius:20px;overflow:hidden;accent-color:#d6b66e}
@@ -1510,6 +1512,23 @@ function reportCertification(rank, name){
   '<span>'+reportEscape(rank.trim() || "—")+'<br>'+reportEscape(name.trim() || "—")+'</span></div></div>';
 }
 
+function discordMessageDate(address){
+ try{
+  const url=new URL(address);
+  if(!/^(?:(?:www|canary|ptb)\.)?discord(?:app)?\.com$/i.test(url.hostname))return '';
+  const match=url.pathname.match(/^\/channels\/(?:[0-9]+|@me)\/[0-9]+\/([0-9]{15,20})\/?$/);
+  if(!match)return '';
+  const id=BigInt(match[1]);
+  if(id<=0n||id>18446744073709551615n)return '';
+  const timestamp=Number((id>>22n)+1420070400000n);
+  if(timestamp>Date.now()+86400000)return '';
+  return new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(timestamp))+' МСК';
+ }catch{return ''}
+}
+function evidenceDateHtml(href){
+ const date=discordMessageDate(href);
+ return date?' <small class="discordEvidenceDate">Дата сообщения (по ссылке): '+reportEscape(date)+'</small>':'';
+}
 function reportEvidenceLinks(value){
  const urls = [];
  for (const token of value.split(/\s+/)) {
@@ -1548,7 +1567,7 @@ function refreshReport(){
  const rows = catalog.map((action, index) => {
   if (!action.count) return "";
   const links = reportEvidenceLinks(catalogRows[index].querySelector("textarea").value);
-  const evidence = links.map(({href, label}) => '<li><a href="'+reportEscape(href)+'" target="_blank" rel="noopener noreferrer">'+reportEscape(label)+'</a></li>').join("");
+  const evidence = links.map(({href, label}) => '<li><a href="'+reportEscape(href)+'" target="_blank" rel="noopener noreferrer">'+reportEscape(label)+'</a>'+evidenceDateHtml(href)+'</li>').join("");
   return '<li>'+reportEscape(action.title)+' — '+action.unit+': '+action.count+' ('+action.count * action.rate+' баллов)'+(evidence ? '<div class="reportEvidenceLabel">Доказательства:</div><ol class="reportEvidence">'+evidence+'</ol>' : '')+'</li>';
  });
  const reportGroups = catalogGroups.map((title, group) => {
@@ -1827,6 +1846,18 @@ function updateWeeklyEvidenceHints(){
  const warnings = weeklyEvidenceWarnings();
  weeklyActions.forEach((action,index) => {
   const row = weeklyRows[index];
+  let dates=row.querySelector('.discordEvidenceDates');
+  const links=reportEvidenceLinks(row.querySelector('textarea').value).map(link=>({...link,date:discordMessageDate(link.href)})).filter(link=>link.date);
+  if(links.length&&!dates){dates=document.createElement('div');dates.className='discordEvidenceDates';row.querySelector('.catalogEvidence').append(dates);}
+  if(dates){
+   dates.replaceChildren();
+   for(const link of links){
+    const line=document.createElement('p');
+    const anchor=document.createElement('a');anchor.href=link.href;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent='Сообщение Discord';
+    const stamp=document.createElement('small');stamp.className='discordEvidenceDate';stamp.textContent='Дата сообщения (по ссылке): '+link.date;
+    line.append(anchor,stamp);dates.append(line);
+   }
+  }
   const warning = row.querySelector(".weeklyEvidenceHint");
   warning.textContent = warnings[index];
   warning.hidden = !warnings[index];
@@ -1887,7 +1918,7 @@ function refreshWeeklyReport(){
   const items = weeklyActions.map((action, index) => {
    if (!action.count || action.group !== group || (action.senior && !seniorAccess)) return "";
    const evidence = reportEvidenceLinks(weeklyRows[index].querySelector("textarea").value).map(({href,label}) =>
-    '<li><a href="'+reportEscape(href)+'" target="_blank" rel="noopener noreferrer">'+reportEscape(label)+'</a></li>'
+    '<li><a href="'+reportEscape(href)+'" target="_blank" rel="noopener noreferrer">'+reportEscape(label)+'</a>'+evidenceDateHtml(href)+'</li>'
    ).join("");
    return '<li>'+reportEscape(action.title)+' — '+action.unit+': <b>'+action.count+'</b>'+
     (action.id === "thanks" ? ' · баллы благодарностей: '+(weeklyRows[index].querySelector("[data-week-thanks]").valueAsNumber || 0)
@@ -3029,7 +3060,10 @@ function renderReviewEvidence(target, report, snapshot, legacy, pdfBody){
     link.title = item.href;
     link.textContent = "Открыть "+(index+1)+" · "+new URL(item.href).hostname;
     if((occurrences.get(item.href)||[]).length>1){const mark=document.createElement("span");mark.textContent=" · Повтор ссылки";mark.style.color="#dfbf80";row.append(mark);}
-    row.append(link);list.append(row);
+    row.append(link);
+    const date=discordMessageDate(item.href);
+    if(date){const stamp=document.createElement('small');stamp.className='discordEvidenceDate';stamp.textContent='Дата сообщения (по ссылке): '+date;row.append(stamp);}
+    list.append(row);
    }
    group.append(summary,list);panel.append(group);
   }
