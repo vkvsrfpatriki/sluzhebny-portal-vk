@@ -28,6 +28,7 @@ async function portrait(base64){
  try{await img.decode();return img}catch{return null}
 }
 const boardDataCache=new WeakMap();
+export function clearBoardCache(client){boardDataCache.delete(client)}
 function limited(request,ms,fallback){
  let timer;
  return Promise.race([Promise.resolve(request),new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),ms)})]).finally(()=>clearTimeout(timer));

@@ -2828,7 +2828,7 @@ function renderReportBody(target, body){
 const reviewLabels = {pending:"На проверке",approved:"Одобрен",rejected:"Отклонён"};
 let weeklyTopVersion = 0;
 let boardUrl=null;
-async function loadWeeklyTop(){
+async function loadWeeklyTop(force=false){
  const version=++weeklyTopVersion;
  const target=document.getElementById("weeklyTopTable");
  const status=document.getElementById("weeklyTopStatus");
@@ -2844,7 +2844,8 @@ async function loadWeeklyTop(){
  const manage=canAssignRoles();
  status.textContent="Загружаем доску почёта…";
  try{
-  const {makeBoard}=await import("./honor-board.js?v=2");
+  const {makeBoard,clearBoardCache}=await import("./honor-board.js?v=3");
+  if(force===true)clearBoardCache(client);
   if(version!==weeklyTopVersion)return;
   const {url,description}=await makeBoard(client,start,end,category,manage,(sections)=>{
    if(version!==weeklyTopVersion)return;
@@ -2882,7 +2883,7 @@ async function loadWeeklyTop(){
  }
 }
 
-window.addEventListener('vk-board-open',loadWeeklyTop);
+window.addEventListener('vk-board-open',()=>loadWeeklyTop(true));
 const pdfJsPath = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
 let pdfJsModule;
 function loadPdfJs(){
@@ -3145,7 +3146,7 @@ function makeReportRow(queue, report){
     queue.status.textContent = "Решение сохранено.";
     if (report.kind === "weekly") {
      loadHomeWeeklySummary();
-     loadWeeklyTop();
+     loadWeeklyTop(true);
      if (decision === "approved" || isWeeklyRoster(queue)) await loadReports(queue,true);
     }
     if (!queue.panel.hidden && canAssignRoles()) {
@@ -3182,7 +3183,7 @@ function makeReportRow(queue, report){
       await loadReports(queue,true);
       queue.status.textContent = result.data ? "Решение по действиям сохранено." : "Отчёт уже рассмотрен или удалён.";
       loadHomeWeeklySummary();
-      loadWeeklyTop();
+      loadWeeklyTop(true);
       if(result.data && canAssignRoles() && !queue.panel.hidden) await openNextPendingReport(queue);
      });
     } else if (report.review_status === "approved") {
