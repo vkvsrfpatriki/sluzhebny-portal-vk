@@ -2905,7 +2905,7 @@ async function loadWeeklyTop(force=false){
  const manage=canAssignRoles();
  status.textContent="Загружаем доску почёта…";
  try{
-  const {makeBoard,clearBoardCache}=await import("./honor-board.js?v=3");
+  const {makeBoard,clearBoardCache}=await import("./honor-board.js?v=4");
   if(force===true)clearBoardCache(client);
   if(version!==weeklyTopVersion)return;
   const {url,description}=await makeBoard(client,start,end,category,manage,(sections)=>{

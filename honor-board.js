@@ -47,7 +47,8 @@ export async function makeBoard(client,start,end,category,manage,onResults=()=>{
   const promise=limited(request,20000,{error:{message:'Превышено время ожидания'}}).then(r=>{if(r.error)cache.delete(key);return r},e=>{cache.delete(key);throw e});
   cache.set(key,{time:Date.now(),promise});return promise;
  };
- const results=await Promise.all(ids.map(cached));
+ const results=(await Promise.all(ids.map(cached))).map((result,index)=>ids[index]==='overall'
+  ? {...result,data:(result.data||[]).filter(row=>Number(row.points)>0)} : result);
  if(results.some(r=>r.error))throw Error("Не удалось загрузить результаты. Повторите выбор недели.");
  onResults(ids.map((id,i)=>({title:categories[id][0],rows:(results[i].data||[]).filter(r=>!commissioner(r.position)).map(r=>({name:r.name,value:Number(id==='overall'?r.points:r.total)||0,score:label(id,Number(id==='overall'?r.points:r.total)||0)}))})));
  const optional=request=>limited(request,2500,{data:[]}).catch(()=>({data:[]}));
