@@ -1192,9 +1192,12 @@ Object.entries(pages).forEach(([id,p]) => {
       <li><button type="button" data-weekly-jump="weeklyDate">Проверь данные и неделю</button>
        <p>Проверь дату подачи, имя, статик и звание. Выбери «Текущая неделя» или «Прошлая неделя». Период идёт с понедельника по воскресенье.</p></li>
       <li><button type="button" data-weekly-jump="weeklyWorkHeading">Добавь работы и ссылки</button>
-       <p>Нажми «+» у выполненной работы. Если провёл два экзамена, нажми дважды. Открой «Доказательства» и вставь две разные ссылки с https://, каждую с новой строки.</p></li>
+       <p>Найди выполненную работу, открой «Доказательства» и вставь ссылки с https:// — каждую с новой строки. При добавлении ссылок сайт автоматически подставляет их количество в счётчик.</p></li>
+      <li><button type="button" data-weekly-jump="weeklyWorkHeading">Укажи фактическое количество действий</button>
+       <p><b>Одна ссылка может подтверждать несколько действий.</b> Если в одном посте Discord указан приём 15 человек, оставь одну ссылку и <b>вручную выставь 15 в счётчике вместо 1</b>. Можно вписать число между «−» и «+» или увеличить его кнопкой «+».</p>
+       <p>Считай действия, а не ссылки. Если две ссылки подтверждают приём 15 и 5 человек, укажи итоговое количество <b>20</b>. Одно действие повторно не учитывай. <b>После добавления или изменения ссылок снова проверь счётчик</b>: автоподсчёт ссылок может изменить введённое число.</p></li>
       <li><button type="button" data-weekly-jump="weeklyPreviewHeading">Проверь отчёт</button>
-       <p>В предпросмотре сверь период, работы и количество. Проверь, что ссылки открываются у руководства. Исправь повторы и пропуски в форме.</p></li>
+       <p>В предпросмотре сверь период, работы, итоговое количество и баллы. Проверь, что ссылки открываются у руководства и подтверждают все заявленные действия. Если одна ссылка подтверждает несколько действий, количество работ и ссылок может различаться.</p></li>
       <li><button type="button" data-weekly-jump="weeklyExportHeading">Отправь отчёт на проверку</button>
        <p>В разделе «Выгрузка» нажми <b>«Отправить руководству»</b> и дождись сообщения «Отчёт отправлен руководству».</p></li>
       <li><button type="button" data-weekly-jump="weeklyPdf">Прикрепи PDF в Discord</button>
@@ -1238,6 +1241,7 @@ Object.entries(pages).forEach(([id,p]) => {
      </div>
      <div class="panel">
       <h3 class="reportSectionTitle" id="weeklyWorkHeading" tabindex="-1">II. Результаты служебной деятельности</h3>
+      <p class="muted">Если одна ссылка подтверждает несколько действий, укажи их общее количество вручную между «−» и «+». Например: в одном посте приняли 15 человек — в счётчике поставь <b>15</b>. После изменения ссылок проверь число ещё раз.</p>
       <div class="reportPointsMeter"><output id="weeklyPoints" aria-live="polite"></output></div>
       <label><input type="checkbox" id="weeklyShowPoints" checked> Указывать баллы в документе</label>
       <p id="weeklyPlan" class="muted" aria-live="polite"></p>
@@ -1839,7 +1843,7 @@ function weeklyEvidenceWarnings(){
   const distinct = new Set(links.map(link => link.href)).size;
   const messages = [];
   if (!distinct) messages.push("Нет ссылок на доказательства.");
-  else if (distinct < action.count) messages.push("Заявлено: "+action.count+" · уникальных ссылок: "+distinct+".");
+  else if (distinct < action.count) messages.push("Заявлено: "+action.count+" · уникальных ссылок: "+distinct+". Если один пост подтверждает несколько действий, это допустимо — проверь, что подтверждены все действия.");
   if (links.some(link => uses.get(link.href)>1)) messages.push("Одна из ссылок повторяется в отчёте.");
   return messages.join(" ");
  });
