@@ -74,20 +74,24 @@ export function calculatePayroll(people,cfg,catalog,fund,adjustments,week) {
   const role = Object.hasOwn(cfg.positions,extra.position) ? extra.position : person.role;
   const salary = cfg.positions[role];
   const late = !!person.submitted && Date.parse(person.submitted) > deadline;
-  const eligible = !!salary && (person.manual ? person.items?.some(item => item.count > 0) : !!person.approvedId && Date.parse(person.approvedAt) <= deadline);
+  const reportEligible=!!person.approvedId && Date.parse(person.approvedAt)<=deadline;
+  const manualItems=Array.isArray(person.manualItems)?person.manualItems:[];
+  const reportItems=reportEligible&&Array.isArray(person.reportItems)?person.reportItems.map((item,index)=>({...item,count:person.reportReview?.[index]?.count??item.count})):[];
+  const items=person.combined?manualItems.concat(reportItems):(Array.isArray(person.items)?person.items:[]);
+  const eligible = !!salary && (person.combined ? manualItems.some(item=>item.count>0)||reportEligible : person.manual ? person.items?.some(item => item.count > 0) : reportEligible);
   let actions = 0;
   let actionPay = 0;
   const counts = new Map();
-  for (const [index,item] of (Array.isArray(person.items) ? person.items : []).entries()) {
+  for (const [index,item] of items.entries()) {
    const id = item.id || byTitle.get(item.title) || 'legacy:'+item.title;
-   const count = person.review?.[index]?.count ?? item.count;
+   const count = person.combined ? item.count : person.review?.[index]?.count ?? item.count;
    counts.set(id,(counts.get(id) || 0) + count);
    if (!eligible) continue;
    const rate = Object.hasOwn(cfg.rates,id) ? cfg.rates[id] : undefined;
    if (rate?.plan) actions += count;
    actionPay += (rate?.pay || 0) * count;
   }
-  const points = eligible ? person.approvedPoints || 0 : 0;
+  const points = eligible ? person.combined ? Number(person.manualPoints||0)+(reportEligible?Number(person.reportPoints||0):0) : person.approvedPoints || 0 : 0;
   const level = points >= cfg.pointTarget && actions >= cfg.actionTarget ? 'normal'
    : points >= cfg.pointMin && actions >= cfg.actionMin ? 'min' : 'zero';
   const deduction = eligible ? Math.round(actionPay * ({normal:0,min:cfg.deductionMin,zero:cfg.deductionLow}[level]) / 100) : 0;
@@ -448,6 +452,7 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     const name=button(p.name,()=>edit(row));
     name.style.cssText='text-align:left;padding:0;border:0;background:transparent;color:inherit;font-weight:700;white-space:normal';
     person.append(name,node('small','Статик: '+(p.static||'—')+' · '+row.points+' балл.'));
+    person.append(node('small','Отчёт: '+(statuses[p.status]||'Не сдали')+(row.late?' · После срока':''),'muted'));
     if(row.penalty)person.append(node('small','Штраф '+row.penalty+'% · −'+format(row.penaltyAmount)+' ₽','muted'));
     line.append(person,node('b',format(row.total)+' ₽'));
     roster.append(line);

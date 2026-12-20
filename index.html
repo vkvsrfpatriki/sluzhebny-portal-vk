@@ -4009,7 +4009,7 @@ async function init(){
  try {
   document.getElementById('portalLoadingText').textContent='Загружаем файлы портала…';
   const [payrollModule,{createClient}]=await portalWithTimeout(Promise.all([
-   import('./weekly-payroll.js?v=19'),
+   import('./weekly-payroll.js?v=20'),
    import('./vendor/supabase-2.119.2.js').catch(()=>import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'))
   ]),20000,'Файлы портала не загрузились за 20 секунд. Нажмите «Повторить».');
   ({setupPayroll,renderItemReview}=payrollModule);
