@@ -1803,9 +1803,10 @@ function weeklyDeadlineLabel(deadline, now){
 let weeklyDeadlineSettings;
 function updateWeeklyDeadline(){
  const [monday] = weeklyPeriod(weeklyToday(),0);
- const active = weeklyDeadlineSettings?.week === monday && Number.isInteger(weeklyDeadlineSettings.day) && Number.isInteger(weeklyDeadlineSettings.hour) && weeklyDeadlineSettings.hour >= 0 && weeklyDeadlineSettings.hour < 24 ? weeklyDeadlineSettings : {day:6,hour:19};
- const hour = String(active.hour).padStart(2,"0")+":00";
- const deadline = new Date(Date.parse(monday+"T"+hour+":00+03:00")+active.day*86400000);
+ const active = weeklyDeadlineSettings?.week === monday && Number.isInteger(weeklyDeadlineSettings.day) && Number.isInteger(weeklyDeadlineSettings.hour) && weeklyDeadlineSettings.hour >= 0 && weeklyDeadlineSettings.hour < 24 ? weeklyDeadlineSettings : {day:6,hour:23,minute:59};
+ const minute=Number.isInteger(active.minute)&&active.minute>=0&&active.minute<60?active.minute:0;
+ const hour = String(active.hour).padStart(2,"0")+':'+String(minute).padStart(2,'0');
+ const deadline = new Date(Date.parse(monday+"T"+hour+":00+03:00")+active.day*86400000+(minute>0?59999:0));
  const date = new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Moscow",dateStyle:"short"}).format(deadline);
  document.getElementById("weeklyDeadlineCountdown").textContent = weeklyDeadlineLabel(deadline,Date.now());
  document.getElementById("weeklyDeadlineDate").textContent = "До "+date+" · "+hour+" МСК";
@@ -4009,7 +4010,7 @@ async function init(){
  try {
   document.getElementById('portalLoadingText').textContent='Загружаем файлы портала…';
   const [payrollModule,{createClient}]=await portalWithTimeout(Promise.all([
-   import('./weekly-payroll.js?v=20'),
+   import('./weekly-payroll.js?v=22'),
    import('./vendor/supabase-2.119.2.js').catch(()=>import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'))
   ]),20000,'Файлы портала не загрузились за 20 секунд. Нажмите «Повторить».');
   ({setupPayroll,renderItemReview}=payrollModule);

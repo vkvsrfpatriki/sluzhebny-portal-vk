@@ -29,7 +29,7 @@ const settingGroups = [
  ['Благодарности', [['thanksPoints','Баллов за одну благодарность',10000,1]]],
  ['Вычеты и надбавки', [['deductionLow','Вычет без минимума, %',100],['deductionMin','Вычет при минимуме, %',100],
   ['awardMin','Минимальная награда из фонда'],['awardMax','Максимальная награда из фонда'],['seniorMax','Максимум премии старшего состава']]],
- ['Фонд и срок', [['fundMin','Нижняя граница фонда'],['fundMax','Верхняя граница фонда'],['deadlineHour','Час по МСК',23]]]
+ ['Фонд и срок', [['fundMin','Нижняя граница фонда'],['fundMax','Верхняя граница фонда'],['deadlineHour','Час по МСК',23],['deadlineMinute','Минута по МСК',59]]]
 ];
 const weekdays = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
 const statuses = {missing:'Не сдали',pending:'На проверке',approved:'Одобрен',rejected:'Отклонён',late:'После срока'};
@@ -51,14 +51,15 @@ function settingsFor(saved, catalog) {
  return {
   pointMin:catalog.minimum,pointTarget:catalog.target,actionMin:5,actionTarget:10,
   deductionLow:50,deductionMin:20,awardMin:100000,awardMax:700000,seniorMax:500000,
-  thanksPoints:50,fundMin:8000000,fundMax:20000000,deadlineDay:6,deadlineHour:19,
+  thanksPoints:50,fundMin:8000000,fundMax:20000000,deadlineDay:6,deadlineHour:23,
+  deadlineMinute:saved?.deadlineMinute??(saved?.deadlineHour!=null?0:59),
   ...saved,
   positions:{...salaries,...saved?.positions},
   rates:{...Object.fromEntries(catalog.actions.map(action => [action.id,actionRate(action)])),...saved?.rates}
  };
 }
 function deadlineFor(week, cfg) {
- return Date.parse(week+'T00:00:00+03:00') + (cfg.deadlineDay * 24 + cfg.deadlineHour) * 3600000;
+ return Date.parse(week+'T00:00:00+03:00') + (cfg.deadlineDay * 24 + cfg.deadlineHour) * 3600000 + (cfg.deadlineMinute||0)*60000 + (cfg.deadlineMinute>0?59999:0);
 }
 function share(wants, available) {
  const total = wants.reduce((a,b) => a+b,0);
@@ -415,6 +416,12 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
   });
   const pendingInTime = data.people.some(person => person.status === 'pending' && Date.parse(person.submitted) <= deadlineTimestamp);
   groups.append(labeled('Статус',filter),labeled('Адресат',recipients),labeled('Поиск',search));
+  const visibility=node('p',null,'muted');
+  visibility.setAttribute('role','status');
+  const resetFilters=button('Показать весь список',()=>{
+   filter.value='';recipients.value='';search.value='';draw();
+  });
+  groups.append(resetFilters,visibility);
   let calculation;
   for (const p of data.people) {
    const extra = settings.adjustments[p.id] || zeroAdjustments;
@@ -438,11 +445,12 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
    calculation = calculatePayroll(data.people,{...cfg,payoutMinimum:minimum.validity.valid?minimum.valueAsNumber:100000},catalog,settings.fund,settings.adjustments,week);
    const query = search.value.trim().toLocaleLowerCase('ru');
    const rows = calculation.rows.filter(row => {
-    const state = row.late ? 'late' : row.person.status || 'missing';
-    return (!filter.value || state === filter.value) && (!recipients.value || recipientFor(row.person) === recipients.value) &&
+    const state = row.person.status || 'missing';
+    return (!filter.value || (filter.value==='late'?row.late:state===filter.value)) && (!recipients.value || recipientFor(row.person) === recipients.value) &&
      [row.person.name,row.person.static].some(value => value?.toLocaleLowerCase('ru').includes(query));
    });
    rows.sort((a,b)=>b.total-a.total||String(a.person.name).localeCompare(String(b.person.name),'ru'));
+   visibility.textContent='Показано: '+rows.length+' из '+calculation.rows.length+' · Отправили отчёт: '+data.people.filter(p=>p.reportId).length+' · Есть одобренный отчёт: '+data.people.filter(p=>p.approvedId).length;
    const roster=node('div',null,'bonusSimpleList');
    roster.append(node('h3','Ведомость премий'));
    for(const row of rows){
@@ -451,7 +459,9 @@ export function setupPayroll({rpc, allowed, currentWeek, period, catalogFor, ref
     const person=node('div');
     const name=button(p.name,()=>edit(row));
     name.style.cssText='text-align:left;padding:0;border:0;background:transparent;color:inherit;font-weight:700;white-space:normal';
-    person.append(name,node('small','Статик: '+(p.static||'—')+' · '+row.points+' балл.'));
+    const earned=p.combined?Number(p.manualPoints||0)+Number(p.reportPoints||0):row.points;
+    person.append(name,node('small','Статик: '+(p.static||'—')+' · Зачтено: '+earned+' балл.'));
+    if(earned!==row.points)person.append(node('small','К расчёту премии: '+row.points+' балл. · Одобренный отчёт сдан после срока','muted'));
     person.append(node('small','Отчёт: '+(statuses[p.status]||'Не сдали')+(row.late?' · После срока':''),'muted'));
     if(row.penalty)person.append(node('small','Штраф '+row.penalty+'% · −'+format(row.penaltyAmount)+' ₽','muted'));
     line.append(person,node('b',format(row.total)+' ₽'));
